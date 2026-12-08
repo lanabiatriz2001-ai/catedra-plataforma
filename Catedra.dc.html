@@ -11391,9 +11391,17 @@ class Component extends DCLogic {
   }
   /** Foco depois da volta (a pílula ficou no iframe que acabou de sumir): o controle de
       origem quando dá para achá-lo no host (a linha da revisão), senão o título da view.
-      Não roda no caso nativo com a view já atual — ali ninguém saiu do lugar. A sessão
-      guiada reaberta é modal e cuida do próprio foco (_syncModalFocus). */
+      Não roda no caso nativo com a view já atual — ali ninguém saiu do lugar.
+      Decide pelo ESTADO e só toca no DOM depois do commit. O setState do support.js grava o
+      estado na hora, mas o React pinta numa tarefa posterior, e o WebKit sob carga roda um
+      setTimeout vencido antes dela: decidindo pelo DOM 40 ms depois do toque, o host achava
+      a página ainda sem o modal e sem a lista e punha o foco no título — o da tela ANTERIOR —,
+      e o leitor de tela anunciava o acervo na volta. Então: sessão guiada reaberta
+      (_restaurarRevisao, já no estado) é modal e cuida do próprio foco (_syncModalFocus), e
+      aqui não há nada a fazer; nos demais casos a busca do alvo espera o callback do
+      setState, quando o botão de origem e o título já são os da view de destino. */
   _focarVolta(v, de){
+    if(this.state.revSession) return;
     const item=(v==='revisoes' && de && typeof de.item==='string' && de.item) ? de.item : '';
     const acharItem=()=>{
       if(!item) return null;
@@ -11403,7 +11411,9 @@ class Component extends DCLogic {
     };
     const vazio=(el)=>(!el || el===document.body || el===document.documentElement);
     const prox=(f)=>{ if(window.requestAnimationFrame) requestAnimationFrame(f); else setTimeout(f,16); };
-    setTimeout(()=>{
+    // O callback do setState roda depois do commit que pinta a volta (o React junta os
+    // setState desta tarefa — o do _irPara e este — num render só); os 40 ms contam dali.
+    this.setState({}, ()=>setTimeout(()=>{
       try{
         if(this.state.view!==v || document.querySelector('.ct-modal-panel')) return;
         // O <sc-for> da lista re-renderiza uns milissegundos depois e TROCA o botão: o foco
@@ -11442,7 +11452,7 @@ class Component extends DCLogic {
         };
         prox(vigia);
       }catch(_){}
-    }, 40);
+    }, 40));
   }
   /* Trocar de direção também precisa AVISAR os satélites: variável CSS não atravessa
      iframe, os tokens vão por cópia no _temaBroadcast. Sem o aviso, LEGIS/JURIS/RITOS
