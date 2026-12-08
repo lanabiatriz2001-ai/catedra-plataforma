@@ -68,7 +68,7 @@ cor.
 `--json`. Não altera nada. Ordena pelo que mais aparece na tela (host antes de satélite).
 Lê cada arquivo inteiro: uma declaração quebrada em várias linhas conta como uma só. Comentário
 de CSS e de HTML não conta. O halo é avaliado sombra por sombra; script e folha remotos, pelo
-elemento, não pela extensão. `--autoteste` roda os casos que as revisões já levantaram (29 hoje):
+elemento, não pela extensão. `--autoteste` roda os casos que as revisões já levantaram (37 hoje):
 rode antes de mexer numa regra, e todo caso novo entra na lista `CASOS` do script.
 
 | Regra | Tipo | Linha de base (08/12/2026) |

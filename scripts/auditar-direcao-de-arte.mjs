@@ -90,21 +90,27 @@ function* acharHalos(texto) {
 }
 
 // ---- Rede: por elemento e por mecanismo, não por extensão de arquivo -------------------------
-const REMOTO = /^\s*["'`]?https?:\/\/(?!localhost|127\.0\.0\.1)/i;
+// Com protocolo (https://) ou sem (//cdn…, que num site servido por https puxa da rede do mesmo jeito).
+const REMOTO = /^\s*["'`]?(https?:)?\/\/(?!localhost|127\.0\.0\.1)/i;
 function* acharRede(texto) {
   // <script src="https://…"> — qualquer URL remota, com ou sem extensão.
   for (const m of texto.matchAll(/<script\b[^>]*?\bsrc\s*=\s*(["']?)([^"'\s>]+)\1/gi))
     if (REMOTO.test(m[2])) yield { index: m.index, trecho: m[0] };
-  // <link rel="stylesheet|preload|modulepreload" href="https://…"> — o rel decide, não a extensão.
+  // <link href="https://…"> — o rel decide, não a extensão: stylesheet e modulepreload sempre;
+  // preload só quando o "as" é script, folha ou fonte (preload de imagem não é dependência proibida).
   for (const m of texto.matchAll(/<link\b[^>]*>/gi)) {
     const rel = /\brel\s*=\s*["']?([^"'>]+)/i.exec(m[0]), href = /\bhref\s*=\s*(["']?)([^"'\s>]+)\1/i.exec(m[0]);
-    if (rel && href && /\b(stylesheet|preload|modulepreload)\b/i.test(rel[1]) && REMOTO.test(href[2])) yield { index: m.index, trecho: m[0] };
+    const como = /\bas\s*=\s*["']?([\w-]+)/i.exec(m[0]);
+    if (!rel || !href || !REMOTO.test(href[2])) continue;
+    const proibido = /\b(stylesheet|modulepreload)\b/i.test(rel[1])
+      || (/\bpreload\b/i.test(rel[1]) && como && /^(script|style|font)$/i.test(como[1]));
+    if (proibido) yield { index: m.index, trecho: m[0] };
   }
   // Script injetado por código: só o .src de um elemento criado como script.
-  for (const m of texto.matchAll(/createElement\(\s*["'`]script["'`]\s*\)[^;]{0,80};?[\s\S]{0,240}?\.src\s*=\s*["'`]https?:\/\/(?!localhost)/gi))
+  for (const m of texto.matchAll(/createElement\(\s*["'`]script["'`]\s*\)[^;]{0,80};?[\s\S]{0,240}?\.src\s*=\s*["'`](https?:)?\/\/(?!localhost)/gi))
     yield { index: m.index, trecho: m[0] };
   // CSS: @import remoto e fonte remota no @font-face.
-  for (const m of texto.matchAll(/@import\s+(url\()?["']?https?:|url\(\s*["']?https?:\/\/(?!localhost)[^)]*\.(woff2?|ttf|otf|eot)|fonts\.googleapis/gi))
+  for (const m of texto.matchAll(/@import\s+(url\()?["']?(https?:)?\/\/|url\(\s*["']?(https?:)?\/\/(?!localhost)[^)]*\.(woff2?|ttf|otf|eot)|fonts\.googleapis/gi))
     yield { index: m.index, trecho: m[0] };
 }
 
@@ -189,6 +195,14 @@ const CASOS = [
   ['<link rel=icon> remoto não é dependência de estilo', 'area-web.html', '<link rel="icon" href="https://example.com/favicon">', {}],
   ['script injetado por código', 'area-web.html', "<script>const sc=document.createElement('script'); sc.src='https://cdn.example/x.js';</script>", { cdn: 1 }],
   ['script injetado em várias linhas', 'area-web.html', '<script>const sc = document.createElement("script");\n  sc.async = true;\n  sc.src = "https://cdn.example/x.js";</script>', { cdn: 1 }],
+  ['<script> sem protocolo (//cdn)', 'area-web.html', '<script src="//cdn.example/client.js"></script>', { cdn: 1 }],
+  ['<link stylesheet> sem protocolo', 'area-web.html', '<link rel="stylesheet" href="//cdn.example/x.css">', { cdn: 1 }],
+  ['script injetado sem protocolo', 'area-web.html', "<script>const s=document.createElement('script'); s.src='//cdn.example/x.js';</script>", { cdn: 1 }],
+  ['@import sem protocolo', 'catedra-ui.css', '@import url("//cdn.example/x.css");', { cdn: 1 }],
+  ['fonte sem protocolo', 'catedra-ui.css', '@font-face { font-family: X; src: url(//cdn.example/f.woff2); }', { cdn: 1 }],
+  ['preload de imagem remota', 'area-web.html', '<link rel="preload" as="image" href="https://example.com/cover.png">', {}],
+  ['preload de fonte remota', 'area-web.html', '<link rel="preload" as="font" href="https://cdn.example/f.woff2" crossorigin>', { cdn: 1 }],
+  ['preload de script remoto', 'area-web.html', '<link rel="preload" href="https://cdn.example/x" as="script">', { cdn: 1 }],
   ['imagem remota', 'area-web.html', "<script>const img = new Image(); img.src='https://example.com/cover.png';</script>", {}],
   ['iframe remoto', 'area-web.html', "<script>const f=document.createElement('iframe'); f.src='https://example.com/x';</script>", {}],
   // halo
