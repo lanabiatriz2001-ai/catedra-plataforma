@@ -248,10 +248,24 @@ async function folha(pageDaSuite, base, ok, R) {
     const cor = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-red="barra"] > div')).backgroundColor);
     const tok = n => page.evaluate(n => { const d = document.createElement('div'); d.style.background = 'var(' + n + ')'; document.querySelector('[data-red="folha"]').appendChild(d); const c = getComputedStyle(d).backgroundColor; d.remove(); return c; }, n);
     ok(await cor() === await tok('--accent'), R + 'barra na cor do tema dentro do limite');
+    // A barra PINTA a fração certa: mede o pedaço do preenchimento que fica dentro da trilha (presença no DOM
+    // não prova; uma largura inline que brigue com o translateX tira a barra da trilha e o DOM continua lá).
+    const visivel = () => page.evaluate(() => { const t = document.querySelector('[data-red="barra"]').getBoundingClientRect();
+      const b = document.querySelector('[data-red="barra"] > div').getBoundingClientRect();
+      const dentro = Math.max(0, Math.min(t.right, b.right) - Math.max(t.left, b.left));
+      return { frac: t.width ? dentro / t.width : -1, esquerda: Math.abs(Math.max(t.left, b.left) - t.left) < 1 }; });
+    const anima = () => page.evaluate(() => getComputedStyle(document.querySelector('[data-red="barra"] > div')).transitionProperty);
+    let v = await visivel();
+    ok(Math.abs(v.frac - 5 / 30) < 0.02 && v.esquerda, R + 'barra pinta 5/30 da trilha, encostada à esquerda (' + v.frac.toFixed(3) + ')');
+    ok(!/\bwidth\b/.test(await anima()), R + 'barra anima transform, nunca width (' + await anima() + ')');
     await page.fill('[data-red="folha"] textarea', texto(28)); await esperaLinhas(page, /faltam 2/);
     ok(await cor() === await tok('--warn') && /faltam 2/.test(await page.textContent('[data-red="linhas"]')), R + 'perto do limite a barra avisa e o rótulo diz quantas faltam');
+    v = await visivel();
+    ok(Math.abs(v.frac - 28 / 30) < 0.02, R + 'barra pinta 28/30 da trilha (' + v.frac.toFixed(3) + ')');
     await page.fill('[data-red="folha"] textarea', texto(32)); await esperaLinhas(page, /passou 2/);
     ok(await cor() === await tok('--danger') && /passou 2/.test(await page.textContent('[data-red="linhas"]')), R + 'acima do limite a barra e o rótulo dizem quanto passou');
+    v = await visivel();
+    ok(Math.abs(v.frac - 1) < 0.01, R + 'acima do limite a barra enche a trilha e não vaza (' + v.frac.toFixed(3) + ')');
     ok(/Salvo às \d{2}:\d{2}/.test(await page.textContent('[data-red="salvo"]')), R + 'a folha diz a hora em que salvou');
     // modo foco
     const nav = () => page.evaluate(() => { const a = document.querySelector('aside'); const r = a.getBoundingClientRect(); return r.width * r.height; });
