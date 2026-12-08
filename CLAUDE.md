@@ -5,7 +5,7 @@ app de Mac e app de iPad, os dois nativos sobre WKWebView. Português do Brasil 
 comentários, commits e interface, com acentuação completa.
 
 Leia antes de mexer, nesta ordem: `PRODUCT.md` (o que o produto é e não é), `DESIGN.md`
-(o contrato visual), a seção "Regras da casa" de `docs/especificacao-melhorias.md`,
+(o contrato visual), `docs/direcao-de-arte.md` (coerência visual e decisões da dona), a seção "Regras da casa" de `docs/especificacao-melhorias.md`,
 `docs/roadmap.md` e `docs/pedidos-claude-code.md` (a fila de pedidos e as "Decisões
 minhas", que só a dona decide). Briefs por tela em `.impeccable/surfaces/`.
 
