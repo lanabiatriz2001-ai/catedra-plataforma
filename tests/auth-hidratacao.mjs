@@ -103,9 +103,10 @@
    (v) "Excluir minha conta" (web): o 1º toque só entrega o arquivo; a pergunta (a conta, o que apaga, o que
        fica pela Política 9.4 e 9.5) vem no 2º; recusada, nada é excluído; confirmada, a nuvem é relida, a
        RPC de exclusão é chamada, o aparelho é limpo e volta o login — sem nenhum envio; (v2) no app
-       nativo: um toque, o arquivo vai pela ponte catedraBackup e a pergunta só aparece depois de ele ser
-       salvo; a tela e a pergunta avisam que o LEGIS/JURIS nativos não entram no arquivo; e a conta é
-       informada à ponte catedraPerfil antes do {excluir}, que limpa os leitores sem "limpeza pendente";
+       nativo: um toque, o arquivo vai pela ponte catedraBackup e a pergunta só aparece depois de a ponte
+       responder (aqui, que salvou); a tela e a pergunta avisam que o LEGIS/JURIS nativos não entram no
+       arquivo; e a conta é informada à ponte catedraPerfil antes do {excluir}, que limpa os leitores sem
+       "limpeza pendente";
    (v3) a RPC de exclusão falha: nada é apagado nem enviado, e os botões e o foco voltam;
    (v4) outro aparelho envia estudos depois que o portão abriu: a 1ª confirmação não exclui; a 2ª gera o
         arquivo com o que chegou e exclui — também com o carimbo atrasado (relógio de quem enviou atrás do
@@ -113,8 +114,7 @@
         outro arquivo, com o que chegou, sem perguntar; só o próximo pergunta e exclui;
    (w) a nuvem tem o aceite de uma versão MAIS NOVA que a deste build: nenhuma abertura pede o aceite
        e o aparelho fica com o mais novo.
-   Com a verificação das correções (26/11/2026): (n5) o simulado pausado que o app consome ao retomar
-   ainda faz o "Não aceito" perguntar e vai no arquivo; (t2) depois do prazo, a aba segue hidratada, a
+   Com a verificação das correções (26/11/2026): (t2) depois do prazo, a aba segue hidratada, a
    recarga tem o mesmo prazo e a trava segue; (t4) o aceite vigente gravado por outra aba solta a trava na
    nova tentativa; (u2)/(u3) com a ponte do arquivo muda, "Aceitar" e "Não aceito" ainda tiram a pessoa do
    portão; (v5) sem credencial conferida, o aviso não promete limpeza pendente; o duplo clique na web não
@@ -122,6 +122,14 @@
    o e-mail longo quebra; o painel rola também deitado; o estilo do "Aceitar" chega inteiro (com a sombra que vem
    depois da família da fonte; na main, desde o #270, sem aspas que cortem o atributo); e nada depende de janela de
    tempo.
+   Com a segunda verificação (08/12/2026): (n4b) só o cronômetro do dia faz o "Não aceito" perguntar, e Cancelar o
+   mantém; (n4c) só o retrato da 2ª fase vai no arquivo e NÃO faz perguntar; (n6) o simulado de hoje (ct_prova) no
+   aparelho faz perguntar, e Cancelar o mantém, e vai no arquivo — o contrato de que o app vai depender quando o
+   _restoreProva passar a manter o simulado pausado no aparelho; (u4)/(u4b) a resposta da ponte que chega depois do
+   "Não aceito" (a do "Excluir" e a do "Baixar") não pergunta nem muda a tela; (v6) a exclusão espera a credencial que
+   ainda está em conferência e informa a conta antes do {excluir}; (v7) com a credencial conferida e o apagar do app
+   que falha, o aviso diz "pendente"; (v8)/(v8e) a ponte responde que NÃO salvou (cancelado ou erro): o "Baixar" diz
+   isso, e a pergunta do "Excluir" também, com o motivo.
 
    Todo caso confere que a hidratação TERMINOU (hydrated=1 e portão oculto) antes das guardas:
    sem isso, "nenhum upsert" passaria num fluxo que travou antes de chegar lá. */
@@ -681,10 +689,11 @@ async function casosAceite(caso, ok, R) {
   });
 }
 
-/* O portão de quem não aceita e o aceite mais novo — (n2), (n3), (n4), (n5), (t), (t2), (t3), (t4), (u), (u2), (u3), (v),
-   (v2), (v3), (v4), (v4w), (v5), (w). Ver o cabeçalho. Nenhum caso fixa a versão vigente (lê window.CT_JURIDICO.versao
-   quando precisa): valem com a 1.0/1.2 e com a 1.0/1.3. Nada de janela fixa de tempo: o que precisa esperar fica preso
-   na fixture (selectAtraso com o relógio falso, signOutPendente, rpcPendente) até o caso soltar. */
+/* O portão de quem não aceita e o aceite mais novo — (n2), (n3), (n4), (n4b), (n4c), (n6), (t), (t2), (t3), (t4), (u),
+   (u2), (u3), (u4), (u4b), (v), (v2), (v3), (v4), (v4w), (v5), (v6), (v7), (v8), (v8e), (w). Ver o cabeçalho. Nenhum caso
+   fixa a versão vigente (lê window.CT_JURIDICO.versao quando precisa): valem com a 1.0/1.2 e com a 1.0/1.3. Nada de
+   janela fixa de tempo: o que precisa esperar fica preso na fixture (selectAtraso com o relógio falso, signOutPendente,
+   rpcPendente, aguardarClaims) ou na ponte simulada (ponteSegura) até o caso soltar. */
 async function casosPortao(caso, ok, R) {
   const VELHO = JSON.stringify({ versao: '0.9/0.9', ts: 1 });
   const ANTERIOR = JSON.stringify({ versao: '1.0/1.1', ts: 1 });       // a versão de antes da vigente
@@ -693,6 +702,8 @@ async function casosPortao(caso, ok, R) {
   const ARQ = /^catedra-dados-\d{4}-\d{2}-\d{2}(-\d{6})?\.json$/;
   // a credencial que o leitor confere (getClaims da fixture): com ela, o portão sabe informar a conta ao app nativo
   const CLAIMS = { sub: U1.id, iss: 'https://exemplo.invalido/auth/v1', aud: 'authenticated', role: 'authenticated', exp: 4102444800 };
+  // o dia do relógio fixo (AGORA), como o app grava o "d" do cronômetro e do simulado
+  const HOJE = '2026-09-24';
   const aceiteDe = u => String(u.aceite || '');
   const versaoLocal = page => page.evaluate(() => { try { return JSON.parse(localStorage.getItem('catedra:aceite')).versao; } catch (_) { return null; } });
   const esconder = page => page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => 'hidden' }); document.dispatchEvent(new Event('visibilitychange')); });
@@ -718,6 +729,21 @@ async function casosPortao(caso, ok, R) {
     page.on('dialog', d => { p.textos.push(d.message()); const a = p.fila.shift(); (a === 'aceitar' ? d.accept() : d.dismiss()).catch(() => {}); });
     page.on('download', d => p.downloads.push(d));
     return p;
+  };
+  // "Não aceito" com a pergunta CANCELADA: espera a pergunta ou, sem ela, a saída até o login, e devolve a pergunta e o que
+  // ficou (a tela e as auxiliares em andamento). Sem janela de tempo: o Cancelar não muda nada, e a saída sem pergunta
+  // chega ao login.
+  const sairCancelando = async page => {
+    let pergunta = '';
+    page.once('dialog', async d => { pergunta = d.message(); await d.dismiss(); });
+    await page.click('#ctacsair');
+    for (let i = 0; i < 80 && !pergunta; i++) {
+      if (await page.evaluate(() => !!document.querySelector('#catedra-auth-gate #cte')).catch(() => false)) break;
+      await new Promise(r => setTimeout(r, 100));
+    }
+    const ficou = await page.evaluate(() => ({ tela: !!document.querySelector('#ctac'), ct_timer: !!localStorage.getItem('ct_timer'),
+      ct_prova: !!localStorage.getItem('ct_prova'), ct_enam_prova: !!localStorage.getItem('ct_enam_prova') })).catch(() => ({ tela: false }));
+    return { pergunta, ...ficou };
   };
   // "segunda abertura": sessionStorage novo e a nuvem com o que o último envio gravou
   const reabrir = async (page, h) => {
@@ -842,28 +868,67 @@ async function casosPortao(caso, ok, R) {
     ok(!!baixa && /"q1"/.test(aux.ct_enam_prova || '') && /rascunho/.test(aux.ct_bkpFase2 || ''), R + '(n4) o arquivo leva as auxiliares deste aparelho (prova do ENAM e retrato da 2ª fase) (' + Object.keys(aux).join(', ') + ')');
   });
 
-  // (n5) simulado pausado (ct_prova) que o app consome ao retomar, antes do portão: o _restoreProva o apaga do aparelho no
-  // catedra:authuser e o guarda só na memória. O "Não aceito" ainda pergunta, e o arquivo o leva, pelo retrato da abertura.
+  // (n4b) só o cronômetro do dia (ct_timer), sem estudo pendente: o "Não aceito" pergunta, e Cancelar mantém a tela e o
+  // cronômetro. Cada item da lista EM_ANDAMENTO tem caso próprio: o (n4) é a prova do ENAM, este o cronômetro e o (n6) o
+  // simulado; o (n4c) prova que o retrato da 2ª fase fica fora dela.
   await caso({
-    nome: '(n5)',
-    aceite: true, semHidratar: true, consomeProva: true,
-    local: { 'catedra:sessions': JSON.stringify([S9]), 'catedra:aceite': VELHO, ct_prova: JSON.stringify({ titular: U1.id, min: 60, sec: 1800, running: false }) },
+    nome: '(n4b)',
+    aceite: true, semHidratar: true,
+    local: { 'catedra:sessions': JSON.stringify([S9]), 'catedra:aceite': VELHO,
+      ct_timer: JSON.stringify({ titular: U1.id, sec: 1500, studied: 600, running: false, ts: AGORA.getTime(), d: HOJE }) },
     ct: { select: linhaCom({ 'catedra:sessions': JSON.stringify([S9]) }) },
   }, async (page, h) => {
-    ok(await naTela(h), R + '(n5) a tela de aceite apareceu');
-    const consumida = await page.evaluate(() => localStorage.getItem('ct_prova') == null);
-    let pergunta = '';
-    page.once('dialog', async d => { pergunta = d.message(); await d.dismiss(); });
-    await page.click('#ctacsair');
-    const ficou = await page.evaluate(() => !!document.querySelector('#ctac')).catch(() => false);
-    ok(consumida && /em andamento/.test(pergunta) && ficou, R + '(n5) o app já tinha tirado o ct_prova do aparelho, e o "Não aceito" ainda pergunta e fica (consumida=' + consumida + ', ficou=' + ficou + ')');
-    if (!ficou) { ok(false, R + '(n5) sem o portão não há como baixar o arquivo'); return; }
+    ok(await naTela(h), R + '(n4b) a tela de aceite apareceu');
+    const c = await sairCancelando(page);
+    ok(/em andamento/.test(c.pergunta) && /Baixar meus dados/.test(c.pergunta), R + '(n4b) só com o cronômetro do dia, "Não aceito" pergunta antes («' + c.pergunta.slice(0, 80).replace(/\n/g, ' ') + '…»)');
+    ok(c.tela && c.ct_timer, R + '(n4b) Cancelar: o portão segue e o cronômetro fica no aparelho (tela=' + c.tela + ', ct_timer=' + c.ct_timer + ')');
+  });
+
+  // (n4c) só o retrato da 2ª fase (ct_bkpFase2), sem estudo pendente: ele vai no arquivo, como as outras auxiliares, mas
+  // não é estudo em andamento — o "Não aceito" sai sem perguntar (a pergunta falaria de cronômetro, simulado ou prova que
+  // não existem)
+  await caso({
+    nome: '(n4c)',
+    aceite: true, semHidratar: true,
+    local: { 'catedra:sessions': JSON.stringify([S9]), 'catedra:aceite': VELHO, ct_bkpFase2: JSON.stringify({ titular: U1.id, texto: 'rascunho' }) },
+    ct: { select: linhaCom({ 'catedra:sessions': JSON.stringify([S9]) }) },
+  }, async (page, h) => {
+    ok(await naTela(h), R + '(n4c) a tela de aceite apareceu');
     const espera = page.waitForEvent('download', { timeout: 10000 }).catch(() => null);
     await page.click('#ctacbaixar');
     const baixa = await espera;
     let arq = null; try { arq = baixa && JSON.parse(await lerDownload(baixa)); } catch (_) {}
     const aux = (arq && arq.auxiliares) || {};
-    ok(!!baixa && /"sec":1800/.test(aux.ct_prova || ''), R + '(n5) o arquivo leva o simulado pausado que o app tinha tirado do aparelho (' + Object.keys(aux).join(', ') + ')');
+    ok(!!baixa && /rascunho/.test(aux.ct_bkpFase2 || ''), R + '(n4c) o arquivo leva o retrato da 2ª fase (' + Object.keys(aux).join(', ') + ')');
+    let perguntou = false;
+    page.once('dialog', async d => { perguntou = true; await d.dismiss(); });
+    await page.click('#ctacsair');
+    const noForm = await h.esperar(() => !!document.querySelector('#catedra-auth-gate #cte'), 8000);
+    ok(noForm && !perguntou, R + '(n4c) só com o retrato da 2ª fase, "Não aceito" sai sem perguntar (perguntou=' + perguntou + ')');
+  });
+
+  // (n6) simulado de HOJE (ct_prova) no aparelho, sem estudo pendente: o "Não aceito" pergunta; Cancelar mantém a tela e o
+  // simulado; e o arquivo de "Baixar meus dados" o leva. É o contrato de que o app vai depender quando o _restoreProva do
+  // Catedra.dc.html passar a manter o simulado pausado no aparelho (hoje ele o tira do aparelho ao retomar, e o portão se
+  // comporta como na main).
+  await caso({
+    nome: '(n6)',
+    aceite: true, semHidratar: true,
+    local: { 'catedra:sessions': JSON.stringify([S9]), 'catedra:aceite': VELHO,
+      ct_prova: JSON.stringify({ titular: U1.id, sec: 1800, min: 240, d: HOJE, running: false, ts: AGORA.getTime() }) },
+    ct: { select: linhaCom({ 'catedra:sessions': JSON.stringify([S9]) }) },
+  }, async (page, h) => {
+    ok(await naTela(h), R + '(n6) a tela de aceite apareceu');
+    const c = await sairCancelando(page);
+    ok(/em andamento/.test(c.pergunta) && /Baixar meus dados/.test(c.pergunta), R + '(n6) com o simulado de hoje no aparelho, "Não aceito" pergunta antes («' + c.pergunta.slice(0, 80).replace(/\n/g, ' ') + '…»)');
+    ok(c.tela && c.ct_prova, R + '(n6) Cancelar: o portão segue e o simulado fica no aparelho (tela=' + c.tela + ', ct_prova=' + c.ct_prova + ')');
+    if (!c.tela) { ok(false, R + '(n6) sem o portão não há como baixar o arquivo'); return; }
+    const espera = page.waitForEvent('download', { timeout: 10000 }).catch(() => null);
+    await page.click('#ctacbaixar');
+    const baixa = await espera;
+    let arq = null; try { arq = baixa && JSON.parse(await lerDownload(baixa)); } catch (_) {}
+    const aux = (arq && arq.auxiliares) || {};
+    ok(!!baixa && /"sec":1800/.test(aux.ct_prova || ''), R + '(n6) o arquivo leva o simulado (' + Object.keys(aux).join(', ') + ')');
   });
 
   // (t) aba da web já hidratada (sessionStorage) com o aceite da versão ANTERIOR e estudo pendente: é o reload depois de
@@ -1018,10 +1083,38 @@ async function casosPortao(caso, ok, R) {
     });
   }
 
+  // (u4) app nativo: a ponte do arquivo do "Excluir" só responde DEPOIS do "Não aceito" (o seletor que demorou). A resposta
+  // tardia é ignorada: a pergunta de exclusão não abre por cima da saída. (u4b) o mesmo com o "Baixar meus dados": a tela
+  // segue em "Saindo da conta…", sem o aviso do arquivo salvo. A ponte e o signOut ficam presos até o caso soltar.
+  for (const [U, botao] of [['(u4)', '#ctacexcluir'], ['(u4b)', '#ctacbaixar']]) {
+    await caso({
+      nome: U,
+      aceite: true, semHidratar: true, nativo: true,
+      local: { 'catedra:sessions': JSON.stringify([S9]), 'catedra:aceite': VELHO },
+      ct: { select: linhaCom({ 'catedra:sessions': JSON.stringify([S9]) }), ponteSegura: true, signOutPendente: true },
+    }, async (page, h) => {
+      ok(await naTela(h), R + U + ' a tela de aceite apareceu');
+      const p = perguntador(page);
+      await page.click(botao);
+      ok(await h.esperar(() => typeof window.__ctSoltarPonte === 'function', 8000), R + U + ' o pedido do arquivo foi à ponte, que segura a resposta');
+      await page.click('#ctacsair');
+      ok(await msgTem(h, /Saindo da conta/) && p.textos.length === 0, R + U + ' sem pendência, o "Não aceito" sai sem perguntar, com a ponte ainda sem responder');
+      // solta a ponte e só volta depois da cadeia de promessas (a tarefa do setTimeout vem depois das microtarefas)
+      await page.evaluate(() => new Promise(r => { window.__ctSoltarPonte(); setTimeout(r, 0); }));
+      const e = await estado(page);
+      ok(p.textos.length === 0 && e.msg === 'Saindo da conta…' && e.tela,
+        R + U + ' a resposta tardia da ponte não pergunta nem muda a tela (' + p.textos.length + ' pergunta[s]; «' + e.msg + '»)');
+      // no fim, a saída presa segue até o login
+      await page.evaluate(() => { localStorage.removeItem('__ct:signOutPendente'); if (window.__ctResolverSignOut) window.__ctResolverSignOut(); });
+      ok(await h.esperar(() => !!document.querySelector('#catedra-auth-gate #cte'), 8000), R + U + ' solto o signOut, a saída chega ao login');
+    });
+  }
+
   // (v) "Excluir minha conta" na web e (v2) no app nativo. Web: o 1º toque só entrega o arquivo (o Safari pode estar
   // perguntando se baixa, e o reload da exclusão encerraria o blob); a pergunta vem no 2º, sem baixar de novo. Nativo: a
-  // ponte só responde depois de salvo, e um toque basta. Recusada, nada é excluído; confirmada, a nuvem é relida, a RPC
-  // exclui, o aparelho é limpo — no nativo, também o LEGIS/JURIS, sem "limpeza pendente" — e o app volta ao login. Nada sobe.
+  // pergunta só aparece depois de a ponte responder (aqui, salvo), e um toque basta. Recusada, nada é excluído; confirmada,
+  // a nuvem é relida, a RPC exclui, o aparelho é limpo — no nativo, também o LEGIS/JURIS, sem "limpeza pendente" — e o app
+  // volta ao login. Nada sobe.
   for (const nativo of [false, true]) {
     const V = nativo ? '(v2)' : '(v)';
     await caso({
@@ -1197,6 +1290,82 @@ async function casosPortao(caso, ok, R) {
       && /não confirmou a limpeza/.test(nat.alertas[0]) && !/pendente/.test(nat.alertas[0]),
       R + '(v5) sem credencial conferida, o aviso não promete limpeza pendente (' + JSON.stringify(nat) + ')');
   });
+
+  // (v6) app nativo com a credencial AINDA em conferência quando a RPC de exclusão volta (o token renovado na volta do
+  // segundo plano): a exclusão espera por ela (até 3 s), informa a conta e só então pede o {excluir}, sem aviso. A RPC e a
+  // credencial ficam presas até o caso soltar; a credencial chega 200 ms depois da RPC, num temporizador da própria página,
+  // que dispara antes do prazo de 3 s com qualquer carga (os temporizadores do relógio da página disparam em ordem).
+  await caso({
+    nome: '(v6)',
+    aceite: true, semHidratar: true, nativo: true,
+    local: { 'catedra:sessions': JSON.stringify([S1]), 'catedra:_dirty': '1', 'catedra:aceite': VELHO },
+    ct: { select: linhaCom({ 'catedra:sessions': JSON.stringify([S9]) }), leitorClaims: CLAIMS, aguardarClaims: true, rpcPendente: ['excluir_minha_conta'] },
+  }, async (page, h) => {
+    ok(await naTela(h), R + '(v6) a tela de aceite apareceu');
+    const p = perguntador(page);
+    p.fila.push('aceitar');
+    await page.click('#ctacexcluir');
+    const emVoo = await h.esperar(() => window.__ctChamadas().some(c => c.nome === 'rpc' && c.arg && c.arg.n === 'excluir_minha_conta')
+      && typeof window.__ctResolverRpc === 'function' && typeof window.__resolverClaims === 'function', 10000);
+    const antes = await page.evaluate(() => JSON.parse(localStorage.getItem('__rep:perfil') || '[]'));
+    ok(emVoo && antes.length === 0, R + '(v6) a RPC de exclusão saiu com a credencial ainda em conferência, e nada foi à ponte dos leitores (' + JSON.stringify(antes) + ')');
+    await page.evaluate(() => new Promise(r => { window.__ctResolverRpc(); setTimeout(() => { window.__resolverClaims(); r(); }, 200); })).catch(() => {});
+    const saiu = await h.esperar(() => !!document.querySelector('#catedra-auth-gate #cte') && !localStorage.getItem('catedra:sessions'), 10000);
+    const nat = await page.evaluate(() => ({ perfil: JSON.parse(localStorage.getItem('__rep:perfil') || '[]'), alertas: JSON.parse(localStorage.getItem('__rep:alert') || '[]') }));
+    const iConta = nat.perfil.findIndex(m => m.conta === U1.id && typeof m.expiraEm === 'string'), iExcluir = nat.perfil.findIndex(m => m.excluir === U1.id);
+    ok(saiu && iConta >= 0 && iExcluir > iConta && nat.alertas.length === 0,
+      R + '(v6) a exclusão esperou a credencial: a conta foi informada antes do {excluir}, que foi aceito, sem aviso (' + JSON.stringify(nat) + ')');
+  });
+
+  // (v7) app nativo COM credencial conferida: a conta é informada e o {excluir} é aceito, mas o apagar do app falha (o
+  // Chaveiro não grava). A exclusão fica agendada no aparelho, que a retoma, e o aviso diz "pendente", não "não confirmou".
+  await caso({
+    nome: '(v7)',
+    aceite: true, semHidratar: true, nativo: true,
+    local: { 'catedra:sessions': JSON.stringify([S1]), 'catedra:_dirty': '1', 'catedra:aceite': VELHO },
+    ct: { select: linhaCom({ 'catedra:sessions': JSON.stringify([S9]) }), leitorClaims: CLAIMS, perfilApagarFalha: true },
+  }, async (page, h) => {
+    ok(await naTela(h), R + '(v7) a tela de aceite apareceu');
+    const p = perguntador(page);
+    p.fila.push('aceitar');
+    await page.click('#ctacexcluir');
+    const saiu = await h.esperar(() => !!document.querySelector('#catedra-auth-gate #cte') && !localStorage.getItem('catedra:sessions'), 10000);
+    const nat = await page.evaluate(() => ({ perfil: JSON.parse(localStorage.getItem('__rep:perfil') || '[]'), alertas: JSON.parse(localStorage.getItem('__rep:alert') || '[]') }));
+    const iConta = nat.perfil.findIndex(m => m.conta === U1.id && typeof m.expiraEm === 'string'), iExcluir = nat.perfil.findIndex(m => m.excluir === U1.id);
+    ok(saiu && iConta >= 0 && iExcluir > iConta && nat.alertas.length === 1 && /pendente/.test(nat.alertas[0]) && !/não confirmou/.test(nat.alertas[0]),
+      R + '(v7) com a credencial conferida e o apagar que falhou, o aparelho é limpo e o aviso diz que a limpeza está pendente (' + JSON.stringify(nat) + ')');
+  });
+
+  // (v8) app nativo, arquivo NÃO salvo: o painel de salvar do Mac ou o seletor de Arquivos do iPad cancelado (ou trocado
+  // por um pedido novo) responde {cancelado:true}; (v8e) a gravação que falhou responde {erro}. O "Baixar" diz que não
+  // salvou (no erro, com o motivo); o toque em "Excluir" pergunta dizendo que o arquivo NÃO foi salvo, nunca que "acabou
+  // de ser"; recusada, nada é excluído e o aviso não cita arquivo.
+  for (const [V, resposta, baixou, motivo] of [
+    ['(v8)', { cancelado: true }, 'O arquivo não foi salvo.', ''],
+    ['(v8e)', { erro: 'disco cheio' }, 'Não deu para salvar o arquivo (disco cheio).', ' (disco cheio)'],
+  ]) {
+    await caso({
+      nome: V,
+      aceite: true, semHidratar: true, nativo: true,
+      local: { 'catedra:sessions': JSON.stringify([S1]), 'catedra:_dirty': '1', 'catedra:aceite': VELHO },
+      ct: { select: linhaCom({ 'catedra:sessions': JSON.stringify([S9]) }), leitorClaims: CLAIMS, ponteResposta: resposta },
+    }, async (page, h) => {
+      ok(await naTela(h), R + V + ' a tela de aceite apareceu');
+      await page.click('#ctacbaixar');
+      await h.esperar(() => { const t = (document.querySelector('#ctacmsg') || {}).textContent || ''; return !!t && !/Preparando/.test(t); }, 8000);
+      const m1 = (await estado(page)).msg;
+      ok(m1 === baixou, R + V + ' "Baixar meus dados" diz que o arquivo não foi salvo («' + m1 + '»)');
+      const p = perguntador(page);
+      await page.click('#ctacexcluir');
+      const recusou = await msgTem(h, /Nada foi excluído/);
+      const pergunta = p.textos[0] || '', e = await estado(page), i = pergunta.indexOf('O arquivo com');
+      ok(p.textos.length === 1 && pergunta.indexOf('O arquivo com os seus dados NÃO foi salvo' + motivo + '.') >= 0 && !/acabou de ser/.test(pergunta),
+        R + V + ' uma pergunta só, e ela diz que o arquivo NÃO foi salvo, não que acabou de ser (' + p.textos.length + ' pergunta[s]; «' + pergunta.slice(i, i + 70) + '»)');
+      ok(recusou && e.msg === 'Nada foi excluído.' && e.tela && e.s1 && await rpcs(page, 'excluir_minha_conta') === 0,
+        R + V + ' recusada: nada é excluído, a tela e o s1 ficam e o aviso não cita arquivo («' + e.msg + '»)');
+    });
+  }
+
   // (w) a nuvem tem o aceite de uma versão MAIS NOVA que a deste build (aceito no site ou num aparelho já atualizado), e
   // este é o app de build anterior: nenhuma abertura pede o aceite e o aparelho fica com o mais novo
   await caso({
@@ -1231,16 +1400,19 @@ async function casosPortao(caso, ok, R) {
    `espiarFetch`: o mesmo registro de fetch/pagehide, sem mudar o caminho de entrada.
    `nativo`: a página ganha as pontes do app nativo. A catedraBackup registra o pedido em __rep:ponte (com os ids das
    sessões do arquivo) e responde "salvo" depois de 600 ms, como o seletor de Arquivos do iPad — ou nunca, com
-   __ct:ponteMuda (o seletor que não abriu); o confirm é embrulhado para registrar (__rep:confirm) se a pergunta veio
-   depois dessa resposta. A catedraPerfil faz como o handler e o SessaoDosLeitores.receber (mac/Sources/main.swift,
-   ios/Sources/main.swift, ios/vendor/comum/PerfilLeitor.swift): recusa corpo que não seja só texto ("Perfil inválido") e
-   conta que não seja UUID, registra cada mensagem em __rep:perfil e só aceita o {excluir} da última conta confirmada
-   NESTE documento por {conta, expiraEm}; e o alert vira registro em __rep:alert.
+   __ct:ponteMuda (o seletor que não abriu); com __ct:ponteSegura, a resposta fica presa até o caso chamar
+   __ctSoltarPonte() (o seletor que demorou); e __ct:ponteResposta troca o que ela responde ({cancelado:true}: o painel de
+   salvar do Mac ou o seletor do iPad cancelado, ou trocado por um pedido novo; {erro}: a gravação que falhou). O confirm
+   é embrulhado para registrar (__rep:confirm) se a pergunta veio depois dessa resposta. A catedraPerfil faz como o
+   handler e o SessaoDosLeitores.receber (mac/Sources/main.swift, ios/Sources/main.swift,
+   ios/vendor/comum/PerfilLeitor.swift): recusa corpo que não seja só texto ("Perfil inválido") e conta que não seja UUID,
+   registra cada mensagem em __rep:perfil e só aceita o {excluir} da última conta confirmada NESTE documento por {conta,
+   expiraEm}; com __ct:perfilApagarFalha, esse {excluir} agenda a exclusão e a confirmação se vai, mas o apagar() falha
+   (o Chaveiro não grava) e o handler responde erro — a exclusão fica pendente no aparelho, que a retoma. O alert vira
+   registro em __rep:alert.
    `cota`: o setItem dessa chave no localStorage lança QuotaExceededError (cota cheia), e cada carga da fixture fica
-   contada em __rep:cargas.
-   `consomeProva`: como o _restoreProva do app (Catedra.dc.html), que no catedra:authuser lê o ct_prova, o APAGA e guarda o
-   simulado pausado só na memória. */
-async function casoBase(browser, base, ok, R, { nome, local, ct, hidratado, formulario, pendente, aceite, semHidratar, espiarFetch, nativo, cota, consomeProva }, corpo) {
+   contada em __rep:cargas. */
+async function casoBase(browser, base, ok, R, { nome, local, ct, hidratado, formulario, pendente, aceite, semHidratar, espiarFetch, nativo, cota }, corpo) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
   page.on('pageerror', e => console.log('ERRO NA PÁGINA (auth-hidratacao):', e.message));
@@ -1262,7 +1434,13 @@ async function casoBase(browser, base, ok, R, { nome, local, ct, hidratado, form
           const l = JSON.parse(localStorage.getItem('__rep:ponte') || '[]');
           l.push({ acao: m.acao, nome: m.nome, ids, s1: ids.includes('s1'), s9: ids.includes('s9') });
           localStorage.setItem('__rep:ponte', JSON.stringify(l));
-          return new Promise(res => setTimeout(() => { localStorage.setItem('__rep:ponteRespondeu', String(l.length)); res({ ok: true, onde: 'iCloud Drive › Cátedra' }); }, 600));
+          // o que o host responde: salvo no iCloud Drive do Mac, ou o que vier em __ct:ponteResposta
+          let resposta = { ok: true, onde: 'iCloud Drive › Cátedra' };
+          try { const v = localStorage.getItem('__ct:ponteResposta'); if (v) resposta = JSON.parse(v); } catch (_) {}
+          const responder = res => { localStorage.setItem('__rep:ponteRespondeu', String(l.length)); res(resposta); };
+          // o seletor que demorou: a resposta fica presa até o caso chamar __ctSoltarPonte()
+          if (localStorage.getItem('__ct:ponteSegura') === 'true') return new Promise(res => { window.__ctSoltarPonte = () => responder(res); });
+          return new Promise(res => setTimeout(() => responder(res), 600));
         } } } };
         // {conta: ''} bloqueia os leitores sem esquecer a confirmação (o bloquear() do Swift não a zera)
         let confirmada = null;
@@ -1272,7 +1450,10 @@ async function casoBase(browser, base, ok, R, { nome, local, ct, hidratado, form
           if (!m || typeof m !== 'object' || Object.keys(m).some(k => typeof m[k] !== 'string')) return Promise.reject(new Error('Perfil inválido'));
           if (m.excluir != null) {
             if (!uuid(m.excluir) || uuid(m.excluir) !== confirmada) return Promise.reject(new Error('Não foi possível atualizar os dados locais desta conta.'));
-            confirmada = null; return Promise.resolve(true);
+            confirmada = null;
+            // agendada a exclusão, o apagar() falha (o Chaveiro não grava): ela fica pendente no aparelho, que a retoma
+            if (localStorage.getItem('__ct:perfilApagarFalha') === 'true') return Promise.reject(new Error('Não foi possível atualizar os dados locais desta conta.'));
+            return Promise.resolve(true);
           }
           if (m.conta == null) return Promise.reject(new Error('Não foi possível atualizar os dados locais desta conta.'));
           if (uuid(m.conta) && /^\d+$/.test(m.expiraEm || '') && +m.expiraEm * 1000 > Date.now()) confirmada = uuid(m.conta);
@@ -1286,11 +1467,6 @@ async function casoBase(browser, base, ok, R, { nome, local, ct, hidratado, form
           localStorage.setItem('__rep:confirm', JSON.stringify(l));
           return conf(t);
         };
-      });
-    }
-    if (consomeProva) {
-      await ctx.addInitScript(() => {
-        window.addEventListener('catedra:authuser', () => { try { localStorage.removeItem('ct_prova'); } catch (_) {} });
       });
     }
     if (cota) {

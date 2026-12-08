@@ -154,10 +154,7 @@
   // dia, modo prova e prova do ENAM. O clearLocal os apaga junto com a conta; o "Não aceito" pergunta antes. O
   // ct_bkpFase2 é retrato redundante e fica fora da pergunta (vai no arquivo, com as outras auxiliares).
   var EM_ANDAMENTO = ['ct_timer', 'ct_prova', 'ct_enam_prova'];
-  // O retrato das auxiliares tirado no onLogin ANTES de avisar o app (catedra:authuser): o app retoma ali o simulado pausado
-  // e apaga o ct_prova (_restoreProva), guardando-o só na memória. Sem o retrato, o portão que vem em seguida não o via.
-  var auxiliaresNaAbertura = {};
-  function emAndamento() { return EM_ANDAMENTO.some(function (k) { try { return localStorage.getItem(k) != null || auxiliaresNaAbertura[k] != null; } catch (_) { return false; } }); }
+  function emAndamento() { return EM_ANDAMENTO.some(function (k) { try { return localStorage.getItem(k) != null; } catch (_) { return false; } }); }
   function chaveDaConta(k) {
     return k && (k.indexOf('catedra:') === 0 || auxiliaresDeEstudo.indexOf(k) >= 0);
   }
@@ -1550,12 +1547,6 @@
     // administradora e a pessoal) e o Ajustes só mostrava um apelido salvo no
     // localStorage — não havia como descobrir, de dentro do app, onde se estava. Isso
     // custou uma caçada inteira a um "bug" que era simplesmente a conta errada.
-    // Retrato das auxiliares deste aparelho antes de avisar o app: o app retoma o simulado pausado no catedra:authuser e
-    // apaga o ct_prova da memória do aparelho (_restoreProva), e o portão de aceite, que vem depois, não o via — o "Não
-    // aceito" saía sem perguntar e o arquivo não o levava. (O app perder o simulado no reload da hidratação é do
-    // Catedra.dc.html e fica fora daqui.)
-    auxiliaresNaAbertura = {};
-    auxiliaresDeEstudo.forEach(function (k) { try { var v = localStorage.getItem(k); if (v != null) auxiliaresNaAbertura[k] = v; } catch (_) {} });
     try {
       var ident = { id: u.id, email: u.email || '' };
       if (window.CatedraAuth) window.CatedraAuth.user = ident;
@@ -1896,7 +1887,8 @@
      sem subir nada: mergeAll e collect só leem. Vão junto as auxiliares de estudo deste aparelho (prova do ENAM, modo
      prova, cronômetro), que nunca sobem e que o "Não aceito" e a exclusão também apagam. No app nativo o arquivo vai pela
      ponte catedraBackup — no Mac, a pasta Cátedra do iCloud Drive (ou o painel de salvar); no iPad, o seletor de Arquivos —
-     e a promise só resolve depois de salvo: a pergunta de excluir nunca disputa a tela com o seletor. Na web, <a download>
+     e a promise só resolve quando a ponte responde (salvo, cancelado ou erro): a pergunta de excluir nunca disputa a tela
+     com o seletor. Na web, <a download>
      com Blob, sem como saber se o navegador salvou (o Safari pergunta antes de baixar): semConfirmacao. Resolve sempre:
      {ok, nome, onde, semConfirmacao} ou {ok: false, nome, motivo}. */
   function baixarDadosDaConta(row) {
@@ -1904,8 +1896,7 @@
     var nome = 'catedra-dados-' + d.getFullYear() + '-' + dois(d.getMonth() + 1) + '-' + dois(d.getDate()) + '.json', json;
     try {
       var auxiliares = {};
-      // o que o app tirou do aparelho ao retomar (o ct_prova do simulado pausado) vem do retrato da abertura
-      auxiliaresDeEstudo.forEach(function (k) { try { var v = localStorage.getItem(k); if (v == null) v = auxiliaresNaAbertura[k]; if (v != null) auxiliares[k] = v; } catch (_) {} });
+      auxiliaresDeEstudo.forEach(function (k) { try { var v = localStorage.getItem(k); if (v != null) auxiliares[k] = v; } catch (_) {} });
       json = JSON.stringify({
         formato: 'catedra-dados-da-conta', geradoEm: d.toISOString(), conta: (user && user.email) || '',
         observacao: 'Cópia para guardar e consultar: em "dados", cada chave catedra:* é um dado da sua conta, no formato em que a Cátedra o guarda (texto JSON); em "auxiliares", o que estava em andamento só neste aparelho (prova, cronômetro).',
@@ -2020,7 +2011,7 @@
     // excluir_minha_conta), que só precisa da sessão aberta. Na web não há como saber se o arquivo foi salvo — o Safari
     // (no iPad sempre; no Mac no 1º download do site) pergunta antes de baixar, e o reload do fim da exclusão encerra a
     // página e o blob: o 1º toque só entrega o arquivo, e a pergunta vem no toque seguinte, sem gerar outro. No app nativo
-    // a ponte só responde depois de salvo: um toque basta.
+    // a pergunta só aparece depois de a ponte responder, e diz se o arquivo foi salvo: um toque basta.
     bExcluir.onclick = function (e) {
       // O 2º clique de um duplo clique (detail 2) não é o "toque seguinte": na web ele chegava à pergunta no mesmo gesto, logo
       // depois de o 1º entregar o arquivo e por cima do pedido de permissão de download do Safari. Teclado e leitor de tela
@@ -2076,8 +2067,8 @@
     // "Não aceito": nada sobe (a trava da hidratação segue ligada até aqui). No fim, sem conta
     // (user nulo) e sem o dado local, a trava é solta: um login seguinte nesta aba liga a dele.
     // Com estudo que ainda não subiu (feito sem rede, envio que falhou) ou em andamento só neste aparelho (cronômetro,
-    // simulado, prova do ENAM), pergunta antes de apagar o aparelho, como o Sair comum (concluirSaida): toda versão nova
-    // dos documentos manda todas as contas para cá. Cancelar deixa tudo como estava.
+    // simulado, prova do ENAM), pergunta antes de apagar o aparelho (o Sair comum, concluirSaida, só pergunta pelo estudo
+    // que não subiu): toda versão nova dos documentos manda todas as contas para cá. Cancelar deixa tudo como estava.
     bSair.onclick = function (e) {
       if (e) e.preventDefault();
       // não olha `ocupado`: com a ponte do arquivo sem responder (iPad, seletor que não abriu), sair tem de continuar possível.
