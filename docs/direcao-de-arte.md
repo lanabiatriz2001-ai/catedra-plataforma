@@ -70,11 +70,11 @@ cor.
 | Regra | Tipo | Linha de base (08/12/2026) |
 |---|---|---|
 | Faixa colorida de 2–6 px num lado só | dura | 0 (1 exceção declarada) |
-| Halo de cor com deslocamento zero | dura | 0 |
-| Script, folha ou fonte vindos de rede | dura | 0 |
+| Halo de cor com deslocamento zero (desfoque > 0, com ou sem espalhamento) | dura | 0 |
+| Script, folha ou fonte vindos de rede (inclui `@font-face`) | dura | 0 |
 | Transição de `width` | dura | **1** — barra da folha da Redação (`.ct-folha-progresso`), primeiro item a consertar |
-| Hex fixo fora de definição de token | deriva | 320 (host 220, JURIS 41, LEGIS 30, ui.css 16, demais 13) |
-| `font-size` em px no host | deriva | 61 |
+| Hex fixo fora de definição de token (abreviadas e por extenso) | deriva | 330 |
+| `font-size` em px no host e no `catedra-ui.css` | deriva | 70 |
 
 As de deriva não falham: a meta é **só descer**. Sessão que aumenta um desses números explica
 por quê no PR.

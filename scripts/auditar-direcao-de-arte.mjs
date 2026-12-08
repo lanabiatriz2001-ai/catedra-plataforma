@@ -9,6 +9,7 @@
 // Uso:  node scripts/auditar-direcao-de-arte.mjs            → relatório, sai 0
 //       node scripts/auditar-direcao-de-arte.mjs --estrito  → sai 1 se alguma regra "dura" falhar
 //       node scripts/auditar-direcao-de-arte.mjs --json     → saída para outro script
+//       node scripts/auditar-direcao-de-arte.mjs --raiz D   → audita a pasta D (caso isolado)
 //
 // Regras duras são as que o DESIGN.md já proíbe sem exceção (faixa lateral, halo, CDN, largura
 // animada). As outras são medidas de deriva: crescem quando uma sessão escreve estilo na mão.
@@ -17,8 +18,11 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const RAIZ = join(dirname(fileURLToPath(import.meta.url)), '..');
-const args = new Set(process.argv.slice(2));
+const argv = process.argv.slice(2);
+const args = new Set(argv);
+// --raiz <pasta> audita outra pasta (casos isolados de teste); o padrão é o repositório.
+const iRaiz = argv.indexOf('--raiz');
+const RAIZ = iRaiz >= 0 ? argv[iRaiz + 1] : join(dirname(fileURLToPath(import.meta.url)), '..');
 
 // Peso de tela: quanto do tempo da pessoa cada arquivo ocupa. O host é tudo; o leitor de lei e
 // o de jurisprudência vêm em seguida; o resto é visita.
@@ -31,7 +35,7 @@ const PESO = {
 const arquivos = Object.keys(PESO).filter((f) => existsSync(join(RAIZ, f)));
 
 // Linhas que DEFINEM tokens não contam como hex solto: é ali que o hex deve morar.
-const ehDefinicaoDeToken = (linha) => /--[\w-]+\s*:/.test(linha) && !/[{;]\s*(color|background|border|box-shadow)\s*:/.test(linha);
+const ehDefinicaoDeToken = (linha) => /--[\w-]+\s*:/.test(linha) && !/[{;]\s*(color|background[\w-]*|border[\w-]*|outline[\w-]*|box-shadow|fill|stroke)\s*:/.test(linha);
 
 // Exceções DECLARADAS, com o motivo — o equivalente do "mantido como está" do documento.
 // Para acrescentar uma, registre a decisão também em docs/direcao-de-arte.md, seção Decisões.
@@ -49,14 +53,16 @@ const REGRAS = [
   {
     id: 'halo', dura: true,
     nome: 'Halo de cor com deslocamento zero (box-shadow: 0 0 Npx cor)',
-    // "0 0 0 3px" é anel de estado e é permitido; o que se pega é desfoque sem deslocamento.
+    // O que decide é o DESFOQUE: "0 0 0 3px" (desfoque zero) é anel de estado e é permitido;
+    // desfoque > 0 sem deslocamento é halo, com ou sem o espalhamento explícito ("0 0 12px 0 cor").
     // Sombra neutra (preto ou branco) de gaveta/brilho não é halo de COR.
-    re: /box-shadow\s*:\s*0(px)?\s+0(px)?\s+[1-9]\d*px\s+(?!0|rgba?\(\s*(0\s*,\s*0\s*,\s*0|255\s*,\s*255\s*,\s*255)\b|#000|#fff\b)/gi,
+    re: /box-shadow\s*:\s*0(px)?\s+0(px)?\s+[1-9]\d*(\.\d+)?px(\s+-?\d+(\.\d+)?(px)?)?\s+(?!rgba?\(\s*(0\s*,\s*0\s*,\s*0|255\s*,\s*255\s*,\s*255)\b|#000\b|#000000\b|#fff\b|#ffffff\b)(?=[a-z#])/gi,
   },
   {
     id: 'cdn', dura: true,
     nome: 'Script, folha ou fonte vindos de rede',
-    re: /<(script|link)[^>]+(src|href)=["']https?:\/\/(?!localhost)[^"']+\.(js|css|woff2?)|@import\s+url\(["']?https?:|fonts\.googleapis/gi,
+    // Inclui o @font-face: src: url("https://…/fonte.woff2") é o jeito padrão de puxar fonte da rede.
+    re: /<(script|link)[^>]+(src|href)=["']https?:\/\/(?!localhost)[^"']+\.(js|css|woff2?)|@import\s+(url\()?["']?https?:|url\(\s*["']?https?:\/\/(?!localhost)[^)]*\.(woff2?|ttf|otf|eot)|fonts\.googleapis/gi,
   },
   {
     id: 'largura-animada', dura: true,
@@ -66,16 +72,19 @@ const REGRAS = [
   {
     id: 'hex-solto', dura: false,
     nome: 'Hex fixo em cor, fundo, borda ou sombra fora de definição de token',
-    re: /(color|background|border|box-shadow|fill|stroke)\s*:[^;"{}]*#[0-9a-f]{3,8}\b/gi,
+    // Abreviadas e por extenso (background-image, border-top, outline-color…): trocar uma pela
+    // outra não pode baixar a medida sem tirar a cor fixa.
+    re: /(color|background[\w-]*|border[\w-]*|outline[\w-]*|box-shadow|fill|stroke)\s*:[^;"{}]*#[0-9a-f]{3,8}\b/gi,
     filtroLinha: (l) => !ehDefinicaoDeToken(l),
     // var(--x, #hex) é o padrão exigido nos satélites (página aberta avulsa): não conta.
     limpar: (l) => l.replace(/var\(--[\w-]+\s*,\s*#[0-9a-f]{3,8}\s*\)/gi, 'var()'),
   },
   {
     id: 'px-fonte', dura: false,
-    nome: 'Tamanho de fonte em px no host (quebra o fontScale)',
+    nome: 'Tamanho de fonte em px no host e na folha que ele carrega (quebra o fontScale)',
     re: /font-size\s*:\s*\d+(\.\d+)?px/gi,
-    soArquivos: ['Catedra.dc.html'],
+    // A folha entra: mover a declaração do HTML para o CSS não pode baixar a medida.
+    soArquivos: ['Catedra.dc.html', 'catedra-ui.css'],
   },
 ];
 
