@@ -66,14 +66,15 @@ cor.
 
 `node scripts/auditar-direcao-de-arte.mjs` (relatório) · `--estrito` (sai 1 em regra dura) ·
 `--json`. Não altera nada. Ordena pelo que mais aparece na tela (host antes de satélite).
+Lê cada arquivo inteiro: uma declaração quebrada em várias linhas conta como uma só.
 
 | Regra | Tipo | Linha de base (08/12/2026) |
 |---|---|---|
 | Faixa colorida de 2–6 px num lado só | dura | 0 (1 exceção declarada) |
 | Halo de cor com deslocamento zero (desfoque > 0, com ou sem espalhamento) | dura | 0 |
-| Script, folha ou fonte vindos de rede (inclui `@font-face`) | dura | 0 |
+| Script, folha ou fonte vindos de rede (inclui `@font-face` e script injetado por código) | dura | 0 (1 exceção declarada: backup no Google Drive) |
 | Transição de `width` | dura | **1** — barra da folha da Redação (`.ct-folha-progresso`), primeiro item a consertar |
-| Hex fixo fora de definição de token (abreviadas e por extenso) | deriva | 330 |
+| Hex fixo fora de definição de token (abreviadas e por extenso) | deriva | 329 |
 | `font-size` em px no host e no `catedra-ui.css` | deriva | 70 |
 
 As de deriva não falham: a meta é **só descer**. Sessão que aumenta um desses números explica
@@ -131,6 +132,9 @@ efeito novo some inteiro e a tela fica igual à de antes.
 - 2026-09-24 · Ajustes só em "Mais opções". Não recolocar fixo no menu.
 - 2026-12-08 · exceção declarada: recuo de 2 px do parágrafo de lei em `legis-web.html` (`.rdr .par`)
   é estrutura do texto, não faixa de cartão.
+- 2026-12-08 · exceção declarada (leitura da sessão, falta a dona confirmar): o script do Google
+  (`accounts.google.com/gsi/client`) carregado em `_gdriveToken`. Só entra quando a pessoa pede o
+  backup no Drive, que já exige rede; sem rede falha com mensagem e o app segue offline.
 
 ## Pedidos prontos (para colar numa sessão)
 

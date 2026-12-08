@@ -42,6 +42,8 @@ const ehDefinicaoDeToken = (linha) => /--[\w-]+\s*:/.test(linha) && !/[{;]\s*(co
 const EXCECOES = [
   { regra: 'faixa-lateral', arquivo: 'legis-web.html', trecho: '.rdr .par{',
     motivo: 'recuo tipográfico do parágrafo de lei (estrutura do texto, não cartão)' },
+  { regra: 'cdn', arquivo: 'Catedra.dc.html', trecho: "sc.src='https://accounts.google.com/gsi/client'",
+    motivo: 'backup no Google Drive: carregado só quando a pessoa pede o backup, que já exige rede; sem rede falha com mensagem e o app segue' },
 ];
 
 const REGRAS = [
@@ -62,12 +64,14 @@ const REGRAS = [
     id: 'cdn', dura: true,
     nome: 'Script, folha ou fonte vindos de rede',
     // Inclui o @font-face: src: url("https://…/fonte.woff2") é o jeito padrão de puxar fonte da rede.
-    re: /<(script|link)[^>]+(src|href)=["']https?:\/\/(?!localhost)[^"']+\.(js|css|woff2?)|@import\s+(url\()?["']?https?:|url\(\s*["']?https?:\/\/(?!localhost)[^)]*\.(woff2?|ttf|otf|eot)|fonts\.googleapis/gi,
+    // E o script injetado por código: el.src = 'https://…' (document.createElement('script')).
+    re: /\.src\s*=\s*["'`]https?:\/\/(?!localhost)|<(script|link)[^>]+(src|href)=["']https?:\/\/(?!localhost)[^"']+\.(js|css|woff2?)|@import\s+(url\()?["']?https?:|url\(\s*["']?https?:\/\/(?!localhost)[^)]*\.(woff2?|ttf|otf|eot)|fonts\.googleapis/gi,
   },
   {
     id: 'largura-animada', dura: true,
     nome: 'Transição de width (barra deve usar transform)',
-    re: /transition\s*:[^;"]*\bwidth\b/gi,
+    // O valor para no fim da declaração: ";", aspas ou chave. Atravessar "}" casava a regra seguinte.
+    re: /transition\s*:[^;"{}]*\bwidth\b/gi,
   },
   {
     id: 'hex-solto', dura: false,
@@ -77,7 +81,8 @@ const REGRAS = [
     re: /(color|background[\w-]*|border[\w-]*|outline[\w-]*|box-shadow|fill|stroke)\s*:[^;"{}]*#[0-9a-f]{3,8}\b/gi,
     filtroLinha: (l) => !ehDefinicaoDeToken(l),
     // var(--x, #hex) é o padrão exigido nos satélites (página aberta avulsa): não conta.
-    limpar: (l) => l.replace(/var\(--[\w-]+\s*,\s*#[0-9a-f]{3,8}\s*\)/gi, 'var()'),
+    // Mantém as quebras de linha do trecho trocado, para o número de linha do achado não andar.
+    limpar: (t) => t.replace(/var\(--[\w-]+\s*,\s*#[0-9a-f]{3,8}\s*\)/gi, (m) => 'var()' + '\n'.repeat((m.match(/\n/g) || []).length)),
   },
   {
     id: 'px-fonte', dura: false,
@@ -91,17 +96,23 @@ const REGRAS = [
 function auditar() {
   const achados = [];
   for (const arq of arquivos) {
-    const linhas = readFileSync(join(RAIZ, arq), 'utf8').split('\n');
+    const fonte = readFileSync(join(RAIZ, arq), 'utf8');
     for (const r of REGRAS) {
       if (r.soArquivos && !r.soArquivos.includes(arq)) continue;
       let n = 0; const exemplos = [];
-      linhas.forEach((bruta, i) => {
-        if (r.filtroLinha && !r.filtroLinha(bruta)) return;
-        if (EXCECOES.some((x) => x.regra === r.id && x.arquivo === arq && bruta.includes(x.trecho))) return;
-        const l = r.limpar ? r.limpar(bruta) : bruta;
-        const m = l.match(r.re);
-        if (m) { n += m.length; if (exemplos.length < 3) exemplos.push(`${arq}:${i + 1}  ${m[0].slice(0, 70)}`); }
-      });
+      // Casa o TEXTO INTEIRO, não linha a linha: uma declaração quebrada em duas linhas
+      // ("transition: opacity .2s,\n width .2s") é a mesma declaração. A linha do achado sai
+      // do deslocamento; filtro e exceção olham a linha onde o achado começa.
+      const texto = r.limpar ? r.limpar(fonte) : fonte;
+      const linhas = texto.split('\n');
+      const inicios = [0]; for (let i = 0; i < texto.length; i++) if (texto[i] === '\n') inicios.push(i + 1);
+      const linhaDe = (pos) => { let lo = 0, hi = inicios.length - 1; while (lo < hi) { const md = (lo + hi + 1) >> 1; if (inicios[md] <= pos) lo = md; else hi = md - 1; } return lo; };
+      for (const m of texto.matchAll(r.re)) {
+        const i = linhaDe(m.index); const linha = linhas[i];
+        if (r.filtroLinha && !r.filtroLinha(linha)) continue;
+        if (EXCECOES.some((x) => x.regra === r.id && x.arquivo === arq && linha.includes(x.trecho))) continue;
+        n++; if (exemplos.length < 3) exemplos.push(`${arq}:${i + 1}  ${m[0].replace(/\s+/g, ' ').slice(0, 70)}`);
+      }
       if (n) achados.push({ regra: r.id, nome: r.nome, dura: r.dura, arquivo: arq, n, peso: PESO[arq], exemplos });
     }
   }
