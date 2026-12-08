@@ -64,8 +64,9 @@ const REGRAS = [
     id: 'cdn', dura: true,
     nome: 'Script, folha ou fonte vindos de rede',
     // Inclui o @font-face: src: url("https://…/fonte.woff2") é o jeito padrão de puxar fonte da rede.
-    // E o script injetado por código: el.src = 'https://…' (document.createElement('script')).
-    re: /\.src\s*=\s*["'`]https?:\/\/(?!localhost)|<(script|link)[^>]+(src|href)=["']https?:\/\/(?!localhost)[^"']+\.(js|css|woff2?)|@import\s+(url\()?["']?https?:|url\(\s*["']?https?:\/\/(?!localhost)[^)]*\.(woff2?|ttf|otf|eot)|fonts\.googleapis/gi,
+    // E o script injetado por código: só o .src de um elemento criado como script
+    // (createElement('script') logo antes); imagem e iframe remotos não são dependência de script.
+    re: /createElement\(\s*["'`]script["'`]\s*\)[^;]{0,80};?[\s\S]{0,240}?\.src\s*=\s*["'`]https?:\/\/(?!localhost)|<(script|link)[^>]+(src|href)=["']https?:\/\/(?!localhost)[^"']+\.(js|css|woff2?)|@import\s+(url\()?["']?https?:|url\(\s*["']?https?:\/\/(?!localhost)[^)]*\.(woff2?|ttf|otf|eot)|fonts\.googleapis/gi,
   },
   {
     id: 'largura-animada', dura: true,
