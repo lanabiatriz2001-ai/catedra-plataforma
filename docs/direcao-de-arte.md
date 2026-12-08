@@ -132,9 +132,10 @@ efeito novo some inteiro e a tela fica igual à de antes.
 - 2026-09-24 · Ajustes só em "Mais opções". Não recolocar fixo no menu.
 - 2026-12-08 · exceção declarada: recuo de 2 px do parágrafo de lei em `legis-web.html` (`.rdr .par`)
   é estrutura do texto, não faixa de cartão.
-- 2026-12-08 · exceção declarada (leitura da sessão, falta a dona confirmar): o script do Google
-  (`accounts.google.com/gsi/client`) carregado em `_gdriveToken`. Só entra quando a pessoa pede o
-  backup no Drive, que já exige rede; sem rede falha com mensagem e o app segue offline.
+- 2026-12-08 · exceção declarada: o script do Google (`accounts.google.com/gsi/client`) carregado em
+  `_gdriveToken`. "pode manter a exceção do Google Drive". Só entra quando a pessoa pede o backup no
+  Drive, que já exige rede; sem rede falha com mensagem e o app segue offline. Não remover a exceção
+  nem tratar o carregador como regressão.
 
 ## Pedidos prontos (para colar numa sessão)
 
