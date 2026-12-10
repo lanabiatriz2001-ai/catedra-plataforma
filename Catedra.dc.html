@@ -22090,7 +22090,7 @@ class Component extends DCLogic {
         const ts=+this.state.redTextTs||0;
         const tot=Math.max(18, n+1, lim||0);
         return { redLinhasTxt:base+extra, redLinhasAgora:String(n), redLimiteN:String(lim||0),
-          redBarraShow:!!lim && this.state.redModoResposta==='digitar', redBarraStyle:'width:'+(lim?Math.min(100,Math.round(n/lim*100)):0)+'%;background-color:'+cor+';',
+          redBarraShow:!!lim && this.state.redModoResposta==='digitar', redBarraStyle:'--ct-folha-pct:'+(lim?Math.min(100,Math.round(n/lim*100)):0)+'%;background-color:'+cor+';',
           redFolhaStyle:'--ct-folha-min:'+tot+';',   // a pauta vai até onde a numeração vai
           redPautaShow:med!=null, redPautaNums:Array.from({length:tot},(_,i)=>String(i+1)),
           redSalvoTxt:ts?('Salvo às '+new Date(ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})):'Ainda não salvo' }; })(),
