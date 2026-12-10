@@ -52,6 +52,15 @@
      guiada com abas nativas não fecha nos dois shims;
    · estático: o botão da barra do Mac usa chevron.left (sem "←") e leva o rótulo ao item.
 
+   Conserto da 4ª rodada (26/11/2026):
+   · a volta para as revisões (pela lista e pela sessão guiada) grava CADA focusin do host, do
+     toque na pílula até o destino, e exige que o título da view nunca receba foco no caminho.
+     Com o commit do React mais lento que 40 ms (WebKit sob carga), o host decidia pelo DOM
+     antigo e o foco passava pelo título da tela anterior antes de chegar à sessão ou ao botão
+     de origem: o leitor de tela anunciava a tela errada. ~700 ms depois, o foco segue na sessão.
+   · a sessão guiada cujo item sumiu (tirado da fila em outro aparelho) não reabre, e o foco vai
+     ao título JÁ pintado com o nome da view de destino ("Revisões"), nunca ao da tela anterior.
+
    RELÓGIO FIXO às 14:00 (padrão de tests/registro-sessao.mjs): a atividade do ciclo mora num
    dia da semana e as revisões vencem "hoje". Contexto próprio porque o relógio não desinstala.
    A semente entra por base+'/__semente' (404 na mesma origem) antes de o app abrir — semear
@@ -289,6 +298,22 @@ function instalarAjudantes() {
       return { host: ler(el ? getComputedStyle(el) : null), sat, tema: { accent: P.accent, onAccent: P.onAccent },
         escolhido: app.state.accent || null, dir: app.state.dir, escuro: !!app.state.darkMode };
     },
+    /** Grava CADA focusin do host a partir de agora (o caminho do foco, não só onde ele
+     *  parou): o foco que passa uns milissegundos pelo título da tela anterior não aparece
+     *  em quem lê o foco no fim, mas o leitor de tela já anunciou a tela errada. */
+    gravarFocos() {
+      const t0 = performance.now(); this._focos = [];
+      if (!this._focoEspia) {
+        this._focoEspia = true;
+        document.addEventListener('focusin', e => { const a = e.target; if (!this._focos || !a || a.nodeType !== 1) return;
+          this._focos.push({ ms: Math.round(performance.now() - this._focosT0), tag: a.tagName, id: a.id || '',
+            dataId: (a.dataset && a.dataset.id) || '', noDialogo: !!(a.closest && a.closest('[role="dialog"]')),
+            texto: (a.textContent || '').trim().slice(0, 40) }); }, true);
+      }
+      this._focosT0 = t0;
+      return true;
+    },
+    focos() { return (this._focos || []).slice(); },
     /** onde o foco do host está (depois da volta, a pílula sumiu com o iframe) */
     async foco(ms = 1500) {
       const t0 = Date.now(); let a = document.activeElement;
@@ -372,6 +397,13 @@ async function fecharLeitor(page) {
 
 async function clicar(loc) {
   try { await loc.first().click({ timeout: 6000 }); return true; } catch (_) { return false; }
+}
+
+/** O caminho gravado por __vo.gravarFocos(), legível na mensagem: "H1#ct-view-titulo "…"@41ms → BUTTON (diálogo)@72ms". */
+function caminhoDoFoco(focos) {
+  if (!focos || !focos.length) return 'nenhum focusin no host';
+  return focos.map(f => f.tag + (f.id ? '#' + f.id : '') + (f.dataId ? '[' + f.dataId + ']' : '') + (f.noDialogo ? ' (diálogo)' : '')
+    + (f.id === 'ct-view-titulo' ? ' "' + f.texto + '"' : '') + '@' + f.ms + 'ms').join(' → ');
 }
 
 /* cor: '#abc', '#aabbcc', 'rgb(…)', 'color(srgb …)' → [r,g,b] (0–255); contraste WCAG */
@@ -819,6 +851,7 @@ async function roteiroWeb(page, ok, R, origem) {
     ok(g1.view === 'legis' && g1.busca === 'Art. 525 do CPC' && !!g1.de && g1.de.view === 'revisoes' && g1.de.rotulo === 'Voltar às revisões' && !g1.de.rev,
       R + 'REVISÃO pela lista: a ida grava {view:revisoes, "Voltar às revisões"} (' + JSON.stringify(g1.de) + ')');
     conferirPilula(ok, R, 'REVISÃO lista', 'legis', await V(() => window.__vo.pilula('legis')), 'Voltar às revisões');
+    await V(() => window.__vo.gravarFocos());
     const tG = await tocarPilula(page, 'legis');
     const g2 = await V(async () => { const vo = window.__vo; await vo.naView('revisoes');
       return { view: vo.app().state.view, lista: !!(await vo.ate(() => [...document.querySelectorAll('#dc-root button')].some(b => (b.textContent || '').trim() === 'Abrir no LEGIS'), 5000)),
@@ -833,6 +866,12 @@ async function roteiroWeb(page, ok, R, origem) {
         dataId: (a && a.dataset && a.dataset.id) || '', acervoRev: !!(a && a.dataset && a.dataset.acervoRev), texto: ((a && a.textContent) || '').trim().slice(0, 30) }; });
     ok(!g3.corpo && g3.conectado && g3.acervoRev && g3.dataId === 'rv-c',
       R + 'REVISÃO pela lista: ~700 ms depois o foco AINDA está no botão de origem, conectado ao DOM — não caiu no body com o re-render (' + JSON.stringify(g3) + ')');
+    // E no CAMINHO até lá o título da view nunca recebe foco. Com o commit do React atrasado
+    // (WebKit sob carga), o host procurava o botão antes de a lista existir e caía no título,
+    // que ainda era o da tela anterior: o leitor de tela anunciava o LEGIS na volta.
+    const gF = await V(() => window.__vo.focos());
+    ok(gF.some(f => f.dataId === 'rv-c') && !gF.some(f => f.id === 'ct-view-titulo'),
+      R + 'REVISÃO pela lista: do toque na pílula até o botão de origem, o título da view NUNCA recebe foco (' + caminhoDoFoco(gF) + ')');
   }
   const h0 = await V(async () => {
     const vo = window.__vo, app = vo.app();
@@ -859,6 +898,7 @@ async function roteiroWeb(page, ok, R, origem) {
       && JSON.stringify(h1.de.rev.queue) === JSON.stringify(h0.antes.queue) && h1.de.rev.revealed === true,
       R + 'REVISÃO guiada: a origem leva o retrato da sessão (fila, item ' + (h1.de && h1.de.rev && h1.de.rev.idx) + ', revelado)');
     conferirPilula(ok, R, 'REVISÃO guiada', 'juris', await V(() => window.__vo.pilula('juris')), 'Voltar à revisão');
+    await V(() => window.__vo.gravarFocos());
     const tH = await tocarPilula(page, 'juris');
     const h2 = await V(async () => { const vo = window.__vo; await vo.naView('revisoes');
       const dlg = await vo.ate(() => document.querySelector('[role="dialog"][aria-label="Sessão de revisão"]'), 5000);
@@ -866,11 +906,58 @@ async function roteiroWeb(page, ok, R, origem) {
     const s = h2.sessao || {};
     ok(!h2.foco.corpo && !h2.foco.iframe && h2.foco.noDialogo,
       R + 'REVISÃO guiada: depois da volta o foco está dentro da sessão reaberta, não no body (' + JSON.stringify(h2.foco) + ')');
-    ok(tH && h2.view === 'revisoes' && !!h2.sessao, R + 'REVISÃO guiada: o toque volta a Revisões com a sessão aberta');
+    ok(tH && h2.view === 'revisoes' && !!h2.sessao, R + 'REVISÃO guiada: o toque volta a Revisões com a sessão aberta (toque na pílula: ' + tH + ', view=' + h2.view + ', sessão: ' + !!h2.sessao + ')');
     ok(s.idx === h0.antes.idx && (s.queue || [])[s.idx] === 'rv-b' && s.revealed === true && JSON.stringify(s.queue) === JSON.stringify(h0.antes.queue)
       && /Segundo item, com tema/.test(h2.texto),
       R + 'REVISÃO guiada: …no MESMO item, com a resposta revelada (idx=' + s.idx + ', item=' + ((s.queue || [])[s.idx]) + ')');
+    // ~700 ms depois o foco segue na sessão, e em NENHUM momento passou pelo título da view.
+    // O defeito (CI WebKit, 26/11/2026): o host decidia pelo DOM, 40 ms depois do toque, se a
+    // sessão cuidava do foco; com o commit do React mais lento que isso, o modal ainda não
+    // estava na página e o título (da tela anterior) recebia o foco até o _syncModalFocus
+    // levá-lo ao diálogo. Ler só onde o foco parou não pega essa passagem; o gravador pega.
+    const h3 = await V(async () => { const vo = window.__vo; await vo.w(700); const a = document.activeElement;
+      return { tag: a ? a.tagName : '-', id: (a && a.id) || '', corpo: !a || a === document.body,
+        noDialogo: !!(a && a.closest && a.closest('[role="dialog"][aria-label="Sessão de revisão"]')), focos: vo.focos() }; });
+    ok(!h3.corpo && h3.noDialogo,
+      R + 'REVISÃO guiada: ~700 ms depois o foco AINDA está dentro da sessão reaberta (' + h3.tag + (h3.id ? '#' + h3.id : '') + ')');
+    ok(h3.focos.some(f => f.noDialogo) && !h3.focos.some(f => f.id === 'ct-view-titulo'),
+      R + 'REVISÃO guiada: do toque na pílula até a sessão reaberta, o título da view NUNCA recebe foco — a sessão é modal e cuida do próprio foco (' + caminhoDoFoco(h3.focos) + ')');
     await V(() => window.__vo.app().closeRevSession());
+  }
+
+  /* ===== H2. REVISÃO guiada cujo item SUMIU enquanto ela lia o acervo =====
+     Tirado da fila em outro aparelho: a sessão não reabre e o foco vai ao título, como antes —
+     mas ao título da view de DESTINO, já pintado ("Revisões"). Com o commit atrasado, o host
+     focava o título enquanto ele ainda dizia "Jurisprudência · CátedraJURIS". */
+  const sm0 = await V(async () => {
+    const vo = window.__vo, app = vo.app();
+    app.startRevSession(); await vo.ate(() => app.state.revSession, 4000);
+    while (app.state.revSession && app.state.revSession.queue[app.state.revSession.idx] !== 'rv-b' && app.state.revSession.idx < 5) { app.revSkip(); await vo.w(150); }
+    app.revReveal(); await vo.w(300);
+    const dlg = document.querySelector('[role="dialog"][aria-label="Sessão de revisão"]');
+    const bt = dlg && [...dlg.querySelectorAll('button')].find(x => (x.textContent || '').trim() === 'Abrir no JURIS');
+    if (!bt) return { erro: 'a sessão guiada não oferece "Abrir no JURIS" no item com tema' };
+    bt.setAttribute('data-vo-rev', '2');
+    return {};
+  });
+  if (sm0.erro) ok(false, R + 'REVISÃO guiada, item que sumiu: ' + sm0.erro);
+  else {
+    await clicar(page.locator('[data-vo-rev="2"]'));
+    const sm1 = await V(async () => { const vo = window.__vo, app = vo.app(); await vo.naView('juris');
+      // o item e o seguinte saem da fila (em outro aparelho) enquanto ela lê o tema
+      app.setState({ reviews: (app.state.reviews || []).filter(r => r.id !== 'rv-b' && r.id !== 'rv-c') });
+      await vo.w(300); await vo.pilula('juris');
+      return { view: app.state.view, rev: !!(vo.de() && vo.de().rev) }; });
+    await V(() => window.__vo.gravarFocos());
+    const tSm = await tocarPilula(page, 'juris');
+    const sm2 = await V(async () => { const vo = window.__vo; await vo.naView('revisoes'); await vo.w(700); const a = document.activeElement;
+      return { view: vo.app().state.view, sessao: vo.app().state.revSession, modal: !!document.querySelector('.ct-modal-panel'),
+        id: (a && a.id) || '', texto: ((a && a.textContent) || '').trim(), focos: vo.focos() }; });
+    ok(sm1.view === 'juris' && sm1.rev && tSm && sm2.view === 'revisoes' && !sm2.sessao && !sm2.modal,
+      R + 'REVISÃO guiada, item que sumiu: a volta cai em Revisões sem reabrir a sessão (ida: ' + sm1.view + (sm1.rev ? ' com o retrato' : ' SEM o retrato')
+      + ', toque na pílula: ' + tSm + ' → view=' + sm2.view + ', sessão: ' + !!sm2.sessao + ', modal: ' + sm2.modal + ')');
+    ok(sm2.id === 'ct-view-titulo' && sm2.texto === 'Revisões' && sm2.focos.some(f => f.id === 'ct-view-titulo') && sm2.focos.every(f => f.id !== 'ct-view-titulo' || f.texto === 'Revisões'),
+      R + 'REVISÃO guiada, item que sumiu: o foco vai ao título da view de destino, já pintado ("Revisões"), nunca ao título da tela anterior (' + caminhoDoFoco(sm2.focos) + ')');
   }
 
   /* ===== I. PROVA ORAL — "Ler ativamente no LEGIS" ===== */
