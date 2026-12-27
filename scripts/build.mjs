@@ -55,7 +55,7 @@ const pub = join(ROOT, 'public');
    a conferência acontece ANTES de qualquer escrita e de qualquer rede. Antes o laço de
    cópia pulava em silêncio o que faltava: um arquivo renomeado ou apagado saía do deploy
    sem ninguém ver, e o satélite que dependia dele abria quebrado só em produção. */
-const COPIAR = ['support.js', 'icon.svg', 'auth.js', 'icon-180.png', 'legis-web.html', 'juris-web.html', 'juris-index.js', 'juris-text.js', 'contas-index.js', 'contas-text.js', 'modelos-edital.js', 'discursivas.js', 'discursivas-textos.js', 'espelhos.js', 'segunda-fase-web.html', 'prioridade-dados.js', 'prioridade-web.html', 'oral.js', 'oral-conteudo.js', 'treino.js', 'sessao-leitor.js', 'tema-satelite.js', 'satellite-base.css', 'leis-catalogo.js', 'busca-unica.js', 'prioridade-calc.js', 'fsrs.js', 'ciclo-magistratura.js', 'ct-dados.js', 'leis-seca.js', 'leis-seca-areas.js', 'questoes-prova.js', 'area-web.html', 'ritos.js', 'pecas.js', 'fluxos.js', 'peca-roteiro.js', 'mapa-grafo.js', 'mapa-processual.js', 'ritos-web.html', 'pecas-web.html', 'incidencia.js', 'area-modulos.js', 'semana-juris.js', 'novidades.js', 'revisao-oficial.js', 'plataformas-questoes.js', 'espelho-sugerido.js', 'redacao-motor.js', 'area-registry.js', 'casos.js', 'leitura-ativa.js', 'enam.js', 'questoes-enam.js', 'catedra-ui.css', 'juridico.js', 'termos.html', 'privacidade.html', 'sobre.html', 'incidencia-verbetes.js'];
+const COPIAR = ['support.js', 'icon.svg', 'auth.js', 'icon-180.png', 'legis-web.html', 'juris-web.html', 'juris-index.js', 'juris-text.js', 'contas-index.js', 'contas-text.js', 'modelos-edital.js', 'discursivas.js', 'discursivas-textos.js', 'espelhos.js', 'segunda-fase-web.html', 'prioridade-dados.js', 'prioridade-web.html', 'oral.js', 'oral-conteudo.js', 'treino.js', 'sessao-leitor.js', 'tema-satelite.js', 'satellite-base.css', 'leis-catalogo.js', 'busca-unica.js', 'prioridade-calc.js', 'fsrs.js', 'ciclo-magistratura.js', 'ct-dados.js', 'leis-seca.js', 'leis-seca-areas.js', 'questoes-prova.js', 'area-web.html', 'ritos.js', 'pecas.js', 'fluxos.js', 'peca-roteiro.js', 'mapa-grafo.js', 'mapa-processual.js', 'ritos-web.html', 'pecas-web.html', 'incidencia.js', 'area-modulos.js', 'semana-juris.js', 'novidades.js', 'revisao-oficial.js', 'plataformas-questoes.js', 'espelho-sugerido.js', 'redacao-motor.js', 'area-registry.js', 'casos.js', 'leitura-ativa.js', 'enam.js', 'questoes-enam.js', 'catedra-ui.css', 'juridico.js', 'termos.html', 'privacidade.html', 'sobre.html', 'incidencia-verbetes.js', 'apostilas-web.html', 'apostilas.css', 'apostilas.js', 'apostilas-pdf.js'];
 {
   const faltam = COPIAR.filter((f) => !existsSync(join(ROOT, f)));
   if (!existsSync(join(ROOT, 'dados'))) faltam.push('dados/');
@@ -381,6 +381,8 @@ const pastasDeDados = () => {
    da primeira navegação — quem instalasse e entrasse no avião em seguida abria o
    app sem eles. */
 const casca = [...vendorados, './prioridade-calc.js', './ciclo-magistratura.js', './busca-unica.js', './semana-juris.js',
+  // Apostilas fica disponível mesmo quando o aquecimento dos acervos está desativado.
+  ...COPIAR.filter(f => f.startsWith('apostilas')).map(f => './' + f), './tema-satelite.js', './satellite-base.css',
   // o pacote das fontes oficiais (Central de novidades) também é <script> do <head>: fora da
   // casca, o app instalado abriria offline sem CT_NOVIDADES e a Central diria 'nunca consultada'.
   './novidades.js',
@@ -420,7 +422,7 @@ for (const nome of pastasDeDados()) {
 const acervoOffline = [
   // 1. as telas satélite — sem elas, abrir LEGIS/JURIS/roteiros offline dá tela branca
   // catedra-ui.css já é obrigatória na instalação da casca e só ocupa essa cota uma vez.
-  './sessao-leitor.js', './tema-satelite.js', './satellite-base.css', './ritos-web.html', './pecas-web.html', './area-web.html',
+  './sessao-leitor.js', './ritos-web.html', './pecas-web.html', './area-web.html',
   './legis-web.html', './juris-web.html', './segunda-fase-web.html', './prioridade-web.html',
   // 2. os scripts que cada satélite carrega
   './ritos.js', './pecas.js', './fluxos.js', './peca-roteiro.js',

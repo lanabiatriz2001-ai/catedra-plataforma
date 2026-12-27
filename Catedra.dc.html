@@ -1386,6 +1386,19 @@ window.ctPdfLib = (function(){
       </div>
     </sc-if>
 
+    <!-- O editor fica montado nesta sessão para um retorno aos Ajustes não descartar o rascunho. -->
+    <dialog id="ct-apostilas" data-ct-apostilas-dialog aria-label="Apostilas" style="position:fixed;inset:0;margin:0;width:100%;height:100%;max-width:none;max-height:none;border:0;padding:0;background:var(--bg);color:var(--ink);">
+      <div style="display:grid;grid-template-rows:auto minmax(0,1fr);height:100%;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);">
+        <form method="dialog" style="padding:var(--ct-e2) var(--ct-e4);border-bottom:1px solid var(--border);background:var(--surface);">
+          <button type="submit" class="ct-btn-2 ct-alvo" autofocus style="display:inline-flex;align-items:center;gap:var(--ct-e2);min-height:var(--ct-alvo,var(--control-h));">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg>
+            Voltar ao Cátedra
+          </button>
+        </form>
+        <iframe data-ct-apostilas title="Editor de apostilas" style="display:block;width:100%;height:100%;min-height:0;border:0;"></iframe>
+      </div>
+    </dialog>
+
     <!-- MODO ENAM (E3): a prova como ela é — 80 questões A–E na ordem do edital, relógio de 5 h,
          grade de 80 quadradinhos e correção só no fim. Mesma camada da sala de prova, mas com
          as questões na tela e o fundo claro da leitura. -->
@@ -7178,6 +7191,11 @@ window.ctPdfLib = (function(){
         </sc-if>
 
         <sc-if value="{{ ajSecDados }}" hint-placeholder-val="{{ false }}">
+        <div data-aj="apostilas exportar pdf a3 html freenotes recorte anotação" class="ct-card">
+          <div class="ct-titulo ct-titulo-com-nota">Apostilas</div>
+          <p class="ct-nota ct-nota-antes">Recorte e anote páginas HTML para exportar um PDF A3 pesquisável com links clicáveis.</p>
+          <button type="button" data-ct-abrir-apostilas aria-haspopup="dialog" aria-controls="ct-apostilas" class="ct-btn-2 ct-alvo" style="min-height:var(--ct-alvo,var(--control-h));" onclick="{{ abrirApostilas }}">Abrir Apostilas</button>
+        </div>
         <div data-aj="backup exportar importar dados json nuvem drive icloud" class="ct-card">
           <div class="ct-titulo ct-titulo-com-nota">Seus dados</div>
           <div class="ct-nota ct-nota-antes">backup completo de sessões, ciclos, revisões, simulados, edital e flashcards</div>
@@ -7363,7 +7381,7 @@ const AJ_SECOES = [
             'alAnki','alPrecisao','alErros','alSemanal','alProva','alSimulados'], s:[]},
   {id:'aparencia', icone:'◇', titulo:'Aparência',         desc:'tema, cor, cantos e tamanho do texto',
    o:[], p:['fontScale','radius','density'], s:['accent','dir','darkMode','apPreset']},
-  {id:'dados',     icone:'▤', titulo:'Dados e backup',    desc:'exportar, importar, nuvem pessoal e apagar tudo',
+  {id:'dados',     icone:'▤', titulo:'Dados e backup',    desc:'apostilas, importação, exportação e backup',
    o:[], p:['sync'], s:[]},
   {id:'conta',     icone:'◎', titulo:'Conta',             desc:'sessão, versão e suporte', o:[], p:[], s:[]}
 ];
@@ -7887,6 +7905,7 @@ class Component extends DCLogic {
     // e acorda o contexto UMA vez; _beep reaproveita o mesmo e ainda tenta resume() na hora.
     ['pointerdown','touchend','keydown'].forEach(ev=>{ try{ document.addEventListener(ev, this._acDespertar, {once:true, passive:true}); }catch(_){ document.addEventListener(ev, this._acDespertar); } });
     this._onKey = (e)=>{
+      if(this._dialogApostilas && this._dialogApostilas.open) return;
       // U8: `?` fora de campo de texto abre a lista de atalhos. Dentro de input/textarea a
       // tecla é só uma interrogação — quem está escrevendo uma redação não quer um modal.
       if(e.key==='?' && !e.metaKey && !e.ctrlKey && !e.altKey){
@@ -7980,33 +7999,35 @@ class Component extends DCLogic {
         const p=location.protocol;
         if(p!=='file:' && p!=='http:' && p!=='https:') return null;
         if((p==='http:'||p==='https:') && e.origin!==location.origin) return null;
-        const frame=[].slice.call(document.querySelectorAll('iframe[data-ct-view][data-ct-frame],iframe[data-ct-doc]'))
+        const frame=[].slice.call(document.querySelectorAll('iframe[data-ct-view][data-ct-frame],iframe[data-ct-doc],iframe[data-ct-apostilas]'))
           .find(f=>{ try{ return f.contentWindow===e.source; }catch(_){ return false; } });
         if(!frame) return null;
-        const doc=frame.hasAttribute('data-ct-doc'), view=frame.getAttribute('data-ct-view')||'';
+        const tipo=frame.hasAttribute('data-ct-doc')?'doc':frame.hasAttribute('data-ct-apostilas')?'apostilas':'frame';
+        const view=frame.getAttribute('data-ct-view')||'';
         const porView={areamod:['ritos-web.html','area-web.html'], roteiros:['pecas-web.html'],
           prioridade:['prioridade-web.html'], segundafase:['segunda-fase-web.html'],
           legis:['legis-web.html'], juris:['juris-web.html']};
-        const nomes=doc?['termos.html','privacidade.html','sobre.html']:(porView[view]||[]);
+        const nomes=tipo==='doc'?['termos.html','privacidade.html','sobre.html']:
+          tipo==='apostilas'?['apostilas-web.html']:(porView[view]||[]);
         const u=new URL(frame.getAttribute('src')||'', location.href);
         if(!nomes.some(n=>u.pathname.slice(-n.length-1)==='/'+n || u.pathname===n)) return null;
         if((p==='http:'||p==='https:') && u.origin!==location.origin) return null;
         if(p==='file:' && u.protocol!=='file:') return null;
-        return {tipo:doc?'doc':'frame', view, frame, destino:this._msgDestino()};
+        return {tipo, view, frame, destino:this._msgDestino()};
       }catch(_){ return null; }
     };
     this._msgPermitida = (e, views)=>{
       const o=this._msgOrigem(e); if(!o) return null;
       const a=Array.isArray(views)?views:[views];
-      if(o.tipo==='doc') return a.indexOf('doc')>=0?o:null;
+      if(o.tipo!=='frame') return a.indexOf(o.tipo)>=0?o:null;
       return (a.indexOf('*')>=0 || a.indexOf(o.view)>=0)?o:null;
     };
     this._ckMsg = (e)=>{
       if(!e||!e.data) return;
       // `ctChecklistReady` continua aceito: o app nativo pode estar com bundle anterior.
       if(e.data.type!=='ctPronto' && e.data.type!=='ctChecklistReady') return;
-      const origem=this._msgPermitida(e, '*');
-      if(!origem || origem.tipo!=='frame') return;
+      const origem=this._msgPermitida(e, ['*','apostilas']);
+      if(!origem) return;
       // U2: descobrimos de qual tela veio comparando a janela que mandou (funciona também
       // em file://, onde não dá para ler a origem). MEDIDO: o `ctPronto` sai do <head> do
       // satélite — no LEGIS ele chega aos 428 ms e a página só fica pronta aos 641 ms (e
@@ -8018,10 +8039,10 @@ class Component extends DCLogic {
       try{ e.source && e.source.postMessage({type:'ctTheme', tokens:t, baixa:this._baixa()?'1':''}, origem.destino); }catch(_){}
     };
     window.addEventListener('message', this._ckMsg);
-    /** Reenvia o tema somente aos seis satélites registrados. */
+    /** Reenvia o tema somente aos satélites registrados. */
     this._temaBroadcast = ()=>{
       const t=this._temaTokens(); if(!t) return;
-      try{ document.querySelectorAll('iframe[data-ct-view][data-ct-frame]').forEach(f=>{
+      try{ document.querySelectorAll('iframe[data-ct-view][data-ct-frame],iframe[data-ct-apostilas][src]').forEach(f=>{
         try{ f.contentWindow && f.contentWindow.postMessage({type:'ctTheme', tokens:t, baixa:this._baixa()?'1':''}, this._msgDestino()); }catch(_){}
       }); }catch(_){}
     };
@@ -14775,6 +14796,15 @@ class Component extends DCLogic {
   abrirDoc = (e)=>{ const d=String((e.currentTarget.dataset||{}).doc||''); if(d!=='termos'&&d!=='privacidade') return;
     this.setState({docAberto:d}, ()=>{ try{ const f=document.querySelector('[data-doc-aberto] iframe[data-ct-doc]'); const url='./'+d+'.html'; if(f && f.getAttribute('src')!==url) f.setAttribute('src', url); }catch(_){} }); };
   fecharDoc = ()=> this.setState({docAberto:''});
+  abrirApostilas = (e)=>{
+    const dialog=document.getElementById('ct-apostilas');
+    if(!dialog || dialog.open) return;
+    const iframe=dialog.querySelector('iframe[data-ct-apostilas]');
+    e.currentTarget.focus();
+    if(!iframe.hasAttribute('src')) iframe.setAttribute('src','./apostilas-web.html');
+    this._dialogApostilas=dialog;
+    dialog.showModal();
+  };
   /** Exclusão da conta pela própria pessoa: exporta o JSON antes, confirma, apaga na nuvem (RPC) e no aparelho. */
   excluirConta = ()=>{
     const A=window.CatedraAuth;
@@ -17632,6 +17662,7 @@ class Component extends DCLogic {
   // que aba ele mora" — e a aba que não está aberta NÃO está no DOM (é um sc-if). Por isso o
   // índice é declarado aqui, e não varrido da tela: só assim a busca alcança as seis abas.
   AJ_INDICE = [
+    {t:'dados',     nome:'Apostilas',                  chaves:'apostilas exportar pdf a3 html freenotes recorte anotação'},
     {t:'dados',     nome:'Backup e exportações',        chaves:'backup exportar importar json nuvem drive icloud cópia salvar'},
     {t:'dados',     nome:'Backup automático semanal',   chaves:'backup automático semanal sozinho'},
     {t:'dados',     nome:'Zona de perigo — apagar tudo',chaves:'apagar tudo excluir zerar perigo'},
@@ -21648,6 +21679,7 @@ class Component extends DCLogic {
       iaConsentPedir:!!this.state.iaConsentPedir, iaConsentTexto:this.IA_CONSENT_TEXTO, iaConsentir:this.iaConsentir, iaRecusar:this.iaRecusar, iaRevogar:this.iaRevogar, iaAutorizarAjustes:this.iaAutorizarAjustes,
       iaConsentTem:this._iaConsentido(), iaConsentTxt:(()=>{ const c=this.state.iaConsentimento; if(!this._iaConsentido()) return 'Nenhum recurso de IA é chamado enquanto você não autorizar — o pedido aparece na primeira vez que usar um.'; try{ return 'Autorizado em '+new Date(+c.ts).toLocaleDateString('pt-BR')+'. Cada uso envia só o texto daquele pedido a um provedor fora do Brasil, apenas para gerar a resposta.'; }catch(_){ return 'Autorizado.'; } })(),
       docAberto:!!this.state.docAberto, docAbertoSrc:this.state.docAberto?('./'+this.state.docAberto+'.html'):'', docAbertoTitulo:this.state.docAberto==='privacidade'?'Política de privacidade':'Termos de uso', abrirDoc:this.abrirDoc, fecharDoc:this.fecharDoc,
+      abrirApostilas:this.abrirApostilas,
       juridicoVersao:(window.CT_JURIDICO&&window.CT_JURIDICO.versao)||'', juridicoData:(()=>{ try{ const d=window.CT_JURIDICO.termos.data; return d?new Date(d+'T12:00:00').toLocaleDateString('pt-BR'):''; }catch(_){ return ''; } })(),
       aceiteTxt:(()=>{ const J=window.CT_JURIDICO, a=this.state.aceite; if(!J) return 'Documentos não publicados neste build.'; if(J.aceiteVigente(a)){ try{ return 'Você aceitou a versão '+a.versao+' em '+new Date(+a.ts).toLocaleDateString('pt-BR')+'.'; }catch(_){ return 'Aceitos.'; } } return 'A versão vigente ('+J.versao+') ainda não foi aceita nesta conta — o app pede no próximo login.'; })(),
       temOriginalLocal:!!(window.CatedraAuth && window.CatedraAuth.user && localStorage.getItem('ct_original_'+window.CatedraAuth.user.id)),

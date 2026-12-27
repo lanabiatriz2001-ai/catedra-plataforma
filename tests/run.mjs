@@ -88,6 +88,7 @@ import { testarSemDodEstatico, testarSemDodNavegador } from './sem-dod.mjs';
 import { testarTesesOficiaisEstatico, testarTesesOficiaisNavegador, testarMigracaoL4Navegador, lerReferencia as lerTesesOficiais } from './teses-oficiais.mjs';
 import { testarSemMapasMentaisEstatico, testarSemMapasMentaisNavegador } from './sem-mapas-mentais.mjs';
 import { testarPdfjsLocal } from './pdfjs-local.mjs';
+import { testarApostilasHtmlPdf } from './apostilas-html-pdf.mjs';
 import { testarVarreduraRedeExterna, testarSupportSemRede, testarHarnessSemRede, testarRedeExternaExecucao, resumoRedeSuite } from './rede-externa.mjs';
 import { testarAssinaturaLimpa } from './assinatura-limpa.mjs';
 import { testarXcodeCloud } from './xcode-cloud.mjs';
@@ -10302,6 +10303,8 @@ try {
   await testarPdfjsLocal(browser, ok, { motor, origens: [[URL0, 'http', 'Catedra.dc.html'], [pathToFileURL(RAIZ).href, 'file', 'Catedra.dc.html']] });
 }
 catch (e) { ok(false, 'PDFJS LOCAL [' + motor + '] exceção: ' + String(e && e.message || e).split('\n')[0]); }
+
+await testarApostilasHtmlPdf(browser, ok, { motor, origens: [[URL0, 'http'], [pathToFileURL(RAIZ).href, 'file']] });
 
 // TRAVA GERAL DE REDE (tests/rede-externa.mjs): o harness que deixa a suíte sem rede tira uma
 // dependência real (o host cru não abre offline sem ele), e o app PUBLICADO (public/, pelo
