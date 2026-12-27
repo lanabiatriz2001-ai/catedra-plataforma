@@ -77,6 +77,7 @@ import { testarSemDodEstatico, testarSemDodNavegador } from './sem-dod.mjs';
 import { testarMigracaoL4Navegador } from './teses-oficiais.mjs';
 import { testarSemMapasMentaisEstatico, testarSemMapasMentaisNavegador } from './sem-mapas-mentais.mjs';
 import { testarPdfjsLocal } from './pdfjs-local.mjs';
+import { testarApostilasHtmlPdf } from './apostilas-html-pdf.mjs';
 import { testarVarreduraRedeExterna, testarHarnessSemRede, testarRedeExternaExecucao, resumoRedeSuite } from './rede-externa.mjs';
 
 const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -329,6 +330,8 @@ await testarCicloMagistratura(page, base, ok, { motor, origem }); } catch (e) { 
 // que o Worker em file:// pode não subir e o PDF.js cai no worker falso.
 try { await testarPdfjsLocal(browser, ok, { motor, origens: ORIGENS }); }
 catch (e) { ok(false, 'PDFJS LOCAL [' + motor + '] exceção: ' + String(e && e.message || e).split('\n')[0]); }
+
+await testarApostilasHtmlPdf(browser, ok, { motor, origens: ORIGENS });
 
 // TRAVA GERAL DE REDE (tests/rede-externa.mjs), no motor do WKWebView:
 // · varredura estática do bundle nativo (mac/build/web), quando ele está na lista de origens;
